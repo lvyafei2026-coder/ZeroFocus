@@ -1,0 +1,4 @@
+# Windows 批处理 / 脚本按原始字节（CRLF + 原编码）入库，
+# 避免 autocrlf 转成 LF 后，Win10 cmd 解析含中文的 bat 时吞掉行首字符。
+*.bat -text
+*.ps1 -text
