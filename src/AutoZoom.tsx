@@ -20,7 +20,7 @@ const springCfg = { mass: 0.9, damping: 20, stiffness: 90 };
 
 /**
  * 计算某帧的相机状态：把 (cx,cy) 推近到画面中心。
- * 用 spring 在点击之间平滑过渡，实现 Focusee 式「点哪推哪、松手拉远」。
+ * 用 spring 在点击之间平滑过渡，实现常见的「点哪推哪、松手拉远」自动运镜。
  */
 const getCam = (
   frame: number,

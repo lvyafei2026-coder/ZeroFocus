@@ -1,6 +1,6 @@
 # ZeroFocus · 零镜
 
-> **零成本替代 Focusee 的本地视频后期工具。** 录制用免费的 OBS，后期用零镜——自动生成「点哪推近、停一下、再拉远」的平滑缩放 + 黑底白字字幕。全程本地运行，免费、无水印、不依赖独立显卡。
+> **零成本替代商业付费录屏剪辑软件的本地视频后期工具。** 录制用免费的 OBS，后期用零镜——自动生成「点哪推近、停一下、再拉远」的平滑缩放 + 黑底白字字幕。全程本地运行，免费、无水印、不依赖独立显卡。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/lvyafei2026-coder/ZeroFocus/blob/main/LICENSE) [![Platform: Windows](https://img.shields.io/badge/Platform-Windows-blue.svg)](https://github.com/lvyafei2026-coder/ZeroFocus) [![Free & Open Source](https://img.shields.io/badge/Price-%E5%AE%8C%E5%85%A8%E5%85%8D%E8%B4%B9-green.svg)](https://github.com/lvyafei2026-coder/ZeroFocus) [![GitHub stars](https://img.shields.io/github/stars/lvyafei2026-coder/ZeroFocus?style=social)](https://github.com/lvyafei2026-coder/ZeroFocus) [![Download v1.0.0](https://img.shields.io/github/v/release/lvyafei2026-coder/ZeroFocus?label=Download&color=blueviolet)](https://github.com/lvyafei2026-coder/ZeroFocus/releases/latest) [![产品页](https://img.shields.io/badge/%E4%BA%A7%E5%93%81%E9%A1%B5-ZeroFocus-6366f1)](https://lvyafei2026-coder.github.io/ZeroFocus/)
 
@@ -17,7 +17,7 @@
 | 功能 | 说明 |
 |---|---|
 | 🎙 **自动字幕识别** | 离线语音识别（faster-whisper），自动生成黑底白字字幕稿；可手动改文字、起止帧，支持在当前行后插入并按帧排序 |
-| 🔍 **点击缩放（AutoZoom）** | 在画面上点一下即可在该帧打点并推近到点击位置，弹簧曲线推近/保持/拉远，模拟 Focusee 运镜 |
+| 🔍 **点击缩放（AutoZoom）** | 在画面上点一下即可在该帧打点并推近到点击位置，弹簧曲线推近/保持/拉远，实现同类商业软件的自动推近运镜 |
 | ✂️ **删除无用帧** | 在时间轴拖拽框选区间，画面与声音一起剪掉，后续字幕自动前移 |
 | 🖼️ **图片 / GIF 覆盖** | 上传 png/jpg/bmp/webp 及 **gif 动图**，在指定时段覆盖；gif 自动识别时长、播一次即停、结束帧随起点自动计算；灰色 20% 半透明遮罩背景 |
 | 🎧 **录音 / 音频替换** | 浏览器麦克风录音或上传音频，选中后**替换视频原声**（短则补静音、长则裁齐，删帧同步裁剪）；字幕识别也可按该音频进行 |
@@ -81,9 +81,9 @@
 
 ## 🎥 零成本方案：OBS 录制 + 本工作台
 
-本工具只负责**后期**（字幕、缩放、剪辑、成片），**录制**交给 [OBS Studio](https://obsproject.com/)（免费开源）。两者组合可完全替代 Focusee 这类付费软件：全程 0 元、无水印、无订阅，数据全部留在本地。
+本工具只负责**后期**（字幕、缩放、剪辑、成片），**录制**交给 [OBS Studio](https://obsproject.com/)（免费开源）。市面上提供类似「自动缩放运镜 + 自动字幕」能力的商业软件有 **Focusee、Screen Studio、Camtasia、Descript** 等多款，普遍采用订阅或买断制；两者组合可覆盖同一条工作流：全程 0 元、无水印、无订阅，数据全部留在本地。
 
-| | Focusee 等商业软件 | OBS + 本工作台 |
+| | 商业付费软件（Focusee / Screen Studio / Camtasia 等） | OBS + 本工作台 |
 |---|---|---|
 | 录制 | 软件自带 | OBS Studio（免费开源） |
 | 自动字幕 | 按月计费 / 额度 | 本地 faster-whisper，无限量 |
@@ -263,7 +263,7 @@
 |---|---|---|
 | `recordDir` | `""` | 自动找最新录屏的目录（留空 = `user_data\videos\`，兼容回退旧目录） |
 | `python` / `ffmpeg` / `ffprobe` / `browser` / `node` | `""` | 显式指定可执行文件绝对路径，留空自动探测 |
-| `scale` | `1.75` | 放大倍率（Focusee 约 1.6–2.0） |
+| `scale` | `1.75` | 放大倍率（同类软件常用 1.6–2.0） |
 | `zoomIn` / `hold` / `zoomOut` | `14 / 30 / 20` | 推近/保持/拉远帧数，30fps 下 14 帧 ≈ 0.47 秒 |
 | `maxChars` | `18` | 一行字幕最多字数，超长自动断句 |
 | `fontSize` | `44` | 字幕字号 |
@@ -329,7 +329,7 @@ python gen_subtitles.py "录屏.mp4" --out user_data\cache\subtitles.json
 
 ## ❓ 常见问题
 
-- **为什么不在 OBS 里直接做？** OBS 是实时录制工具，字幕只能录制瞬间烧进画面，自动缩放插件也不稳定。本工具复刻的是 Focusee 的「后期生成」路线，OBS 只管录干净画面、本工作台管后期，两者组合 0 成本替代付费软件（详见「零成本方案」章节）。
+- **为什么不在 OBS 里直接做？** OBS 是实时录制工具，字幕只能录制瞬间烧进画面，自动缩放插件也不稳定。本工具采用「录完再后期生成」路线（与多数商业录屏剪辑软件一致），OBS 只管录干净画面、本工作台管后期，两者组合 0 成本覆盖同类付费软件的工作流（详见「零成本方案」章节）。
 - **OBS 怎么装、怎么配？** 见「🎥 零成本方案：OBS 录制 + 本工作台」——认准官网 `obsproject.com`，录制格式务必选 MP4。
 - **页面空白 / 视频加载不出来？** 多半是服务被 IDE 连带结束了，请用 `启动操作台.bat` 重新启动。
 - **渲染报进程探测失败？** 说明服务是在受限终端里启动的，改用 `启动操作台.bat`。
