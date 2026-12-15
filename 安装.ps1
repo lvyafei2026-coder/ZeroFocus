@@ -1,6 +1,7 @@
 ﻿# 零镜 ZeroFocus - 一键安装（Windows 自带 PowerShell，无需预装任何东西）
 $ErrorActionPreference = 'Stop'
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+# 不强制 OutputEncoding：由 cmd 的 chcp 决定（安装.bat 已设为 936），
+# 否则 bat 调用时中文日志会整屏乱码。
 
 $ROOT = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $ROOT
@@ -16,9 +17,34 @@ function Log($msg) {
     Add-Content -Path $LOG -Value $line -Encoding UTF8
 }
 
+# 执行外部程序并只返回退出码；局部降级 ErrorActionPreference，
+# 避免 PowerShell 5.1 把 native stderr 当成终止错误（pip/curl 常写 stderr）。
+function Run-Quiet([scriptblock]$body) {
+    $ErrorActionPreference = 'Continue'
+    & $body | Out-Null
+    return $LASTEXITCODE
+}
+
+function Install-PythonDeps($pyExe, $SITE, $ROOT) {
+    Log "安装 Python 依赖（faster-whisper 等，约 200MB，首次较慢）..."
+    $code = Run-Quiet {
+        & $pyExe -m pip install --target $SITE --upgrade `
+            -r (Join-Path $ROOT 'requirements.txt') `
+            -i https://pypi.tuna.tsinghua.edu.cn/simple --quiet --no-warn-script-location 2>$null
+    }
+    if ($code -ne 0) { throw "Python 依赖安装失败（pip 退出码 $code）" }
+    $code = Run-Quiet {
+        & $pyExe -c "import sys; sys.path.insert(0, r'$SITE'); import faster_whisper, av; print('deps ok')" 2>$null
+    }
+    if ($code -ne 0) { throw "依赖校验失败：faster_whisper/av 无法导入" }
+}
+
 # 用 curl.exe 下载（Win10+ 自带，比 Invoke-WebRequest 快且稳）；断点续传应对网络不稳。
 # 成功判据：curl 返回 0，或文件已在之前续传中完整（由调用方后续解压校验兜底）。
 function _FetchOnce($url, $out) {
+    # 局部降级：PowerShell 5.1 会把 native 命令的 stderr 变成 ErrorRecord，
+    # 在全局 Stop 下 curl 的进度表会被误判成终止错误，续传重试就不会执行。
+    $ErrorActionPreference = 'Continue'
     $curl = Get-Command curl.exe -ErrorAction SilentlyContinue
     if ($curl) {
         # -C - 断点续传；-f 让 HTTP 4xx/5xx 直接失败
@@ -83,7 +109,9 @@ try {
         Log "安装 pip ..."
         $getpip = Join-Path $BIN '_getpip.py'
         Download 'https://bootstrap.pypa.io/get-pip.py' $getpip
-        & $pyExe $getpip --quiet --no-warn-script-location
+        if ((Run-Quiet { & $pyExe $getpip --quiet --no-warn-script-location 2>$null }) -ne 0) {
+            throw "pip 初始化失败"
+        }
         Remove-Item $getpip -Force
         Log "Python 就绪：$pyExe"
     } else {
@@ -111,14 +139,7 @@ try {
     # ---------- 3. 装 Python 依赖到 runtime/site-packages（免 venv） ----------
     $SITE = Join-Path $ROOT 'runtime\site-packages'
     New-Item -ItemType Directory -Force -Path $SITE | Out-Null
-    Log "安装 Python 依赖（faster-whisper 等，约 200MB，首次较慢）..."
-    & $pyExe -m pip install --target $SITE --upgrade `
-        -r (Join-Path $ROOT 'requirements.txt') `
-        -i https://pypi.tuna.tsinghua.edu.cn/simple --quiet --no-warn-script-location
-    if ($LASTEXITCODE -ne 0) { throw "Python 依赖安装失败" }
-    # 校验关键包能 import
-    & $pyExe -c "import sys; sys.path.insert(0, r'$SITE'); import faster_whisper, av; print('deps ok')" 2>$null
-    if ($LASTEXITCODE -ne 0) { throw "依赖校验失败：faster_whisper/av 无法导入" }
+    Install-PythonDeps $pyExe $SITE $ROOT
     Log "Python 依赖就绪（$SITE）"
 
     # ---------- 4. node 检测 ----------

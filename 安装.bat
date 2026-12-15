@@ -1,23 +1,66 @@
 @echo off
-chcp 65001 >nul
+chcp 936 >nul
 cd /d "%~dp0"
-title é›¶é•œ ZeroFocus - å®‰è£…
+title ZeroFocus Install
+setlocal
 
 echo ============================================
-echo   é›¶é•œ ZeroFocus Â· ä¸€é”®å®‰è£…
+echo   ZeroFocus Áã¾µ - Ò»¼ü°²×°
 echo ============================================
 echo.
-echo å®‰è£…ä¼šä¸‹è½½çº¦ 300MB ä¾èµ–ï¼ˆPython / ffmpegï¼‰ï¼Œè¯·ç¡®ä¿è”ç½‘ã€‚
+echo °²×°»áÏÂÔØÔ¼ 300MB ÒÀÀµ£¨Python / ffmpeg£©£¬ÇëÈ·±£ÁªÍø¡£
 echo.
 
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0å®‰è£….ps1"
-if errorlevel 1 (
-  echo.
-  echo [å®‰è£…å¤±è´¥] è¯·çœ‹ä¸Šé¢çš„é”™è¯¯ä¿¡æ¯ï¼Œæˆ–æŸ¥çœ‹ install.log
-  pause
-  exit /b 1
-)
+rem ---- ¶¨Î» PowerShell£ºÓÃ¾ø¶ÔÂ·¾¶£¬²»ÒÀÀµ PATH ----
+set "PS="
+if exist "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" set "PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+if not defined PS if exist "%SystemRoot%\SysWOW64\WindowsPowerShell\v1.0\powershell.exe" set "PS=%SystemRoot%\SysWOW64\WindowsPowerShell\v1.0\powershell.exe"
+if not defined PS if exist "%ProgramFiles%\PowerShell\7\pwsh.exe" set "PS=%ProgramFiles%\PowerShell\7\pwsh.exe"
+if not defined PS if exist "%~dp0runtime\pwsh\pwsh.exe" set "PS=%~dp0runtime\pwsh\pwsh.exe"
+if not defined PS for /f "delims=" %%i in ('where powershell 2^>nul') do if not defined PS set "PS=%%i"
+if not defined PS for /f "delims=" %%i in ('where pwsh 2^>nul') do if not defined PS set "PS=%%i"
+
+rem ---- °²×°½Å±¾ÓÃ ASCII ÎÄ¼şÃû£¬¼æÈİ¾É°üÀïµÄÖĞÎÄÎÄ¼şÃû ----
+set "SCRIPT=%~dp0install.ps1"
+if not exist "%SCRIPT%" set "SCRIPT=%~dp0°²×°.ps1"
+
+if not defined PS goto :NoPS
+if not exist "%SCRIPT%" goto :NoScript
+
+echo Ê¹ÓÃ PowerShell: %PS%
+echo.
+"%PS%" -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT%"
+if errorlevel 1 goto :Failed
 
 echo.
-echo [å®‰è£…å®Œæˆ] ä»¥ååŒå‡»ã€Œå¯åŠ¨æ“ä½œå°.batã€å³å¯ä½¿ç”¨ã€‚
+echo [°²×°Íê³É] ÒÔºóË«»÷ Æô¶¯²Ù×÷Ì¨.bat ¼´¿ÉÊ¹ÓÃ¡£
 pause
+exit /b 0
+
+:Failed
+echo.
+echo [°²×°Ê§°Ü] Çë¿´ÉÏÃæµÄ´íÎóĞÅÏ¢£¬»ò²é¿´ install.log
+pause
+exit /b 1
+
+:NoScript
+echo.
+echo [´íÎó] Î´ÕÒµ½°²×°½Å±¾ install.ps1£¬ÇëÈ·ÈÏÏÂÔØ½âÑ¹ºóÎÄ¼şÍêÕû¡£
+pause
+exit /b 1
+
+:NoPS
+echo.
+echo [´íÎó] ÏµÍ³Î´ÕÒµ½ PowerShell£¬°²×°ÎŞ·¨¼ÌĞø¡£
+echo.
+echo ÇëÈÎÑ¡Ò»ÖÖ·½Ê½ĞŞ¸´ºóÖØĞÂË«»÷±¾ÎÄ¼ş£º
+echo   1. ¿ØÖÆÃæ°å - ³ÌĞò - ÆôÓÃ»ò¹Ø±Õ Windows ¹¦ÄÜ£¬¹´Ñ¡
+echo      Windows PowerShell 2.0£¨²¿·Ö¾«¼ò°æ Win10 Ä¬ÈÏÎ´×°£©£»
+echo   2. °²×° PowerShell 7£º
+echo      https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-windows
+echo   3. Ò²¿ÉÒÔÊÖ¶¯´ò¿ª PowerShell ´°¿ÚºóÖ´ĞĞ£º
+echo      Set-ExecutionPolicy Bypass -Scope Process -Force
+echo      ÔÙÖ´ĞĞ "%SCRIPT%"
+echo.
+pause
+exit /b 1
