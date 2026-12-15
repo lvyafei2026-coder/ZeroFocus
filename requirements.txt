@@ -1,0 +1,3 @@
+# 字幕识别（首次识别时会自动下载 small 模型到 .cache/hf）
+faster-whisper==1.2.1
+av

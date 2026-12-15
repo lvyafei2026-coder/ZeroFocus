@@ -1,0 +1,24 @@
+# ===== 依赖与环境（安装脚本会重建，不入库）=====
+node_modules/
+.venv/
+runtime/
+bin/
+install.log
+
+# ===== 用户数据（图片/视频/音频/编辑数据，个人内容不入库）=====
+user_data/
+
+# ===== 运行产物与缓存（可再生）=====
+out/
+.cache/
+__pycache__/
+*.pyc
+# 渲染时由原片自动复制到这里
+public/input.mp4
+*.log
+
+# ===== 系统 / 编辑器元数据 =====
+.DS_Store
+Thumbs.db
+desktop.ini
+*.miora

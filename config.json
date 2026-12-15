@@ -1,0 +1,21 @@
+{
+  "python": "",
+  "recordDir": "",
+  "browser": "",
+  "ffmpeg": "",
+  "ffprobe": "",
+  "hfCache": "",
+  "hfEndpoint": "",
+  "tempDir": "",
+  "scale": 1.75,
+  "fontSize": 44,
+  "zoomIn": 14,
+  "hold": 30,
+  "zoomOut": 20,
+  "maxChars": 18,
+  "subtitles": true,
+  "zoom": true,
+  "concurrency": 3,
+  "segmentFrames": 600,
+  "outputScale": 1
+}
