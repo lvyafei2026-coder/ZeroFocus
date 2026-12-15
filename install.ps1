@@ -26,12 +26,18 @@ function Run-Quiet([scriptblock]$body) {
 }
 
 function Install-PythonDeps($pyExe, $SITE, $ROOT) {
-    Log "安装 Python 依赖（faster-whisper 等，约 200MB，首次较慢）..."
-    $code = Run-Quiet {
-        & $pyExe -m pip install --target $SITE --upgrade `
-            -r (Join-Path $ROOT 'requirements.txt') `
-            -i https://pypi.tuna.tsinghua.edu.cn/simple --quiet --no-warn-script-location 2>$null
-    }
+    Log "安装 Python 依赖（faster-whisper 等，约 200MB，首次较慢，下方显示下载进度）..."
+    $req = Join-Path $ROOT 'requirements.txt'
+    # Start-Process -NoNewWindow：pip 直接继承控制台，下载进度条原地刷新；
+    # 同时避开 PowerShell 5.1 把 stderr 误判成终止错误的问题。
+    $pipArgs = @(
+        '-m', 'pip', 'install', '--target', ('"' + $SITE + '"'), '--upgrade',
+        '-r', ('"' + $req + '"'),
+        '-i', 'https://pypi.tuna.tsinghua.edu.cn/simple',
+        '--progress-bar', 'on', '--no-warn-script-location', '--disable-pip-version-check'
+    )
+    $p = Start-Process -FilePath $pyExe -ArgumentList $pipArgs -NoNewWindow -Wait -PassThru -ErrorAction Continue
+    $code = if ($p) { $p.ExitCode } else { 1 }
     if ($code -ne 0) { throw "Python 依赖安装失败（pip 退出码 $code）" }
     $code = Run-Quiet {
         & $pyExe -c "import sys; sys.path.insert(0, r'$SITE'); import faster_whisper, av; print('deps ok')" 2>$null
@@ -42,14 +48,18 @@ function Install-PythonDeps($pyExe, $SITE, $ROOT) {
 # 用 curl.exe 下载（Win10+ 自带，比 Invoke-WebRequest 快且稳）；断点续传应对网络不稳。
 # 成功判据：curl 返回 0，或文件已在之前续传中完整（由调用方后续解压校验兜底）。
 function _FetchOnce($url, $out) {
-    # 局部降级：PowerShell 5.1 会把 native 命令的 stderr 变成 ErrorRecord，
-    # 在全局 Stop 下 curl 的进度表会被误判成终止错误，续传重试就不会执行。
-    $ErrorActionPreference = 'Continue'
+    # Start-Process -NoNewWindow：curl 继承控制台，--progress-bar 原地刷新进度条
+    # （\r 覆盖同一行）；同时避开 PowerShell 5.1 把 stderr 误判为终止错误的坑。
     $curl = Get-Command curl.exe -ErrorAction SilentlyContinue
     if ($curl) {
         # -C - 断点续传；-f 让 HTTP 4xx/5xx 直接失败
-        & curl.exe -fL -C - --retry 1 --connect-timeout 20 --max-time 900 -o $out $url 2>$null
-        return ($LASTEXITCODE -eq 0)
+        $curlArgs = @(
+            '-fL', '--progress-bar', '-C', '-', '--retry', '1',
+            '--connect-timeout', '20', '--max-time', '900',
+            '-o', ('"' + $out + '"'), ('"' + $url + '"')
+        )
+        $p = Start-Process -FilePath $curl.Source -ArgumentList $curlArgs -NoNewWindow -Wait -PassThru -ErrorAction Continue
+        return ($p -and $p.ExitCode -eq 0)
     }
     try {
         Invoke-WebRequest -Uri $url -OutFile $out -UseBasicParsing -TimeoutSec 900
