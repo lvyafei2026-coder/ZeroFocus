@@ -2,9 +2,9 @@
 
 > **零成本替代 Focusee 的本地视频后期工具。** 录制用免费的 OBS，后期用零镜——自动生成「点哪推近、停一下、再拉远」的平滑缩放 + 黑底白字字幕。全程本地运行，免费、无水印、不依赖独立显卡。
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/lvyafei2026-coder/ZeroFocus/blob/main/LICENSE) [![Platform: Windows](https://img.shields.io/badge/Platform-Windows-blue.svg)](https://github.com/lvyafei2026-coder/ZeroFocus) [![Free & Open Source](https://img.shields.io/badge/Price-%E5%AE%8C%E5%85%A8%E5%85%8D%E8%B4%B9-green.svg)](https://github.com/lvyafei2026-coder/ZeroFocus) [![GitHub stars](https://img.shields.io/github/stars/lvyafei2026-coder/ZeroFocus?style=social)](https://github.com/lvyafei2026-coder/ZeroFocus)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/lvyafei2026-coder/ZeroFocus/blob/main/LICENSE) [![Platform: Windows](https://img.shields.io/badge/Platform-Windows-blue.svg)](https://github.com/lvyafei2026-coder/ZeroFocus) [![Free & Open Source](https://img.shields.io/badge/Price-%E5%AE%8C%E5%85%A8%E5%85%8D%E8%B4%B9-green.svg)](https://github.com/lvyafei2026-coder/ZeroFocus) [![GitHub stars](https://img.shields.io/github/stars/lvyafei2026-coder/ZeroFocus?style=social)](https://github.com/lvyafei2026-coder/ZeroFocus) [![Download v1.0.0](https://img.shields.io/github/v/release/lvyafei2026-coder/ZeroFocus?label=Download&color=blueviolet)](https://github.com/lvyafei2026-coder/ZeroFocus/releases/latest)
 
-> 📦 **GitHub 仓库**：[lvyafei2026-coder/ZeroFocus](https://github.com/lvyafei2026-coder/ZeroFocus) — 欢迎 ⭐ Star、提 Issue 与 PR。
+> 📦 **GitHub 仓库**：[lvyafei2026-coder/ZeroFocus](https://github.com/lvyafei2026-coder/ZeroFocus) · **最新版本**：[v1.0.0](https://github.com/lvyafei2026-coder/ZeroFocus/releases/tag/v1.0.0) — 欢迎 ⭐ Star、提 Issue 与 PR。
 
 ![主操作台界面](docs/screenshots/01-editor.png)
 
@@ -144,7 +144,7 @@
 
 ### 安装
 
-1. 下载或 clone 本仓库到本地：`git clone https://github.com/lvyafei2026-coder/ZeroFocus.git`
+1. 下载或 clone 本仓库到本地：到 [Releases 页面](https://github.com/lvyafei2026-coder/ZeroFocus/releases/latest) 下载源码压缩包解压，或 `git clone https://github.com/lvyafei2026-coder/ZeroFocus.git`
 2. 双击 **`安装.bat`**，按提示联网下载并配置依赖：
    - 免安装 Python 3.12（约 11 MB）
    - ffmpeg / ffprobe（约 120 MB）
