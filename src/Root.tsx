@@ -1,6 +1,9 @@
 import React from "react";
 import { Composition, staticFile } from "remotion";
 import { AutoZoom } from "./AutoZoom";
+import { PromoVideo, PROMO_DURATION } from "./promo/PromoVideo";
+import { MobileTutorial, MOBILE_TUTORIAL_DURATION } from "./promo/MobileTutorial";
+import { PromoAssembler, type PromoAssemblerProps } from "./promo/PromoAssembler";
 import { demoClicks, FPS, WIDTH, HEIGHT, DURATION } from "./clicks";
 import { demoSubtitles } from "./subtitles";
 import type { OneClickProps } from "./types";
@@ -33,9 +36,61 @@ const oneClickDefaults: OneClickProps = {
   showRipple: true,
 };
 
+const promoDefaults: PromoAssemblerProps = {
+  title: "产品名称",
+  description: "",
+  productUrl: "",
+  width: 720,
+  height: 1280,
+  scenes: [
+    { id: "cover", kind: "cover", label: "产品名称", durationInFrames: 90 },
+    { id: "outro", kind: "outro", label: "了解更多", durationInFrames: 90 },
+  ],
+};
+
 export const RemotionRoot: React.FC = () => {
   return (
     <>
+      {/* ====== 产品介绍视频（1920x1080 宣传片） ====== */}
+      <Composition
+        id="Promo"
+        component={PromoVideo}
+        durationInFrames={PROMO_DURATION}
+        fps={30}
+        width={1920}
+        height={1080}
+      />
+
+      <Composition
+        id="MobileTutorial"
+        component={MobileTutorial}
+        durationInFrames={MOBILE_TUTORIAL_DURATION}
+        fps={30}
+        width={720}
+        height={1280}
+      />
+
+      <Composition
+        id="Promotion"
+        component={PromoAssembler}
+        durationInFrames={180}
+        fps={30}
+        width={promoDefaults.width}
+        height={promoDefaults.height}
+        defaultProps={promoDefaults}
+        calculateMetadata={({ props }) => {
+          const p = props as PromoAssemblerProps;
+          return {
+            durationInFrames: Math.max(
+              1,
+              p.scenes.reduce((total, scene) => total + scene.durationInFrames, 0)
+            ),
+            width: p.width,
+            height: p.height,
+          };
+        }}
+      />
+
       {/* ====== 一键成片入口：录屏专用 ====== */}
       <Composition
         id="OneClick"

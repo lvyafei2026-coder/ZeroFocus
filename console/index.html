@@ -141,6 +141,7 @@
   <button id="oneClick" class="primary" title="自动找最新录屏 → 没字幕先识别 → 直接出片（约 1-2 分钟）">⚡ 一键成片</button>
   <button id="prompterBtn" title="把屏幕底部的口播提词条叫出来（关掉后可再开）">🎙 提词条</button>
   <button id="recordBtn" title="录旁白 / 管理音频，用来替换视频声音、给字幕识别当音源">🎧 录音</button>
+  <button id="makerBtn" title="上传产品原始素材，生成 Promotion、旁白配音和字幕成片">🎬 配音字幕成片</button>
   <button id="concatBtn" title="把多段视频拼成一条（带自然过渡）">🧩 视频拼接</button>
   <button id="gifBtn" title="多张图片轮播，配切换效果，生成 GIF">🎞 GIF生成</button>
 </header>
@@ -830,6 +831,7 @@ $("#concatBtn").onclick = ()=> window.open("/concat", "_blank");
 $("#gifBtn").onclick = ()=> window.open("/gif", "_blank");
 // 录音 / 音频库：独立子页面
 $("#recordBtn").onclick = ()=> window.open("/record", "_blank");
+$("#makerBtn").onclick = ()=> window.open("/maker", "_blank");
 $("#audioGo").onclick = ()=> window.open("/record", "_blank");
 $("#audioRefresh").onclick = refresh;
 $("#audioSel").onchange = async e=>{

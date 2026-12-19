@@ -96,7 +96,7 @@ def make_ass(cues, W=1920, H=1080):
     # 字号：横屏按高度换算（1080 -> 66，与原效果一致）；竖屏再受宽度约束，避免一行只放得下几个字
     fs = int(round(min(H * 66 / 1080, W * 0.075)))
     ml = mr = max(12, int(round(W * 120 / 1920)))       # 左右安全边（1920 -> 120）
-    mv = max(20, int(round(H * 90 / 1080)))             # 底边距（1080 -> 90）
+    mv = max(20, int(round(H * 0.20)))                  # 底边距：画面高度的 20%，避开视频号底部互动区
     outline = max(8, int(round(min(W, H) * 26 / 1080)))  # 底框内边距（1080 -> 26）
     maxw = max(fs * 4, W - ml - mr)                      # 单行可用宽度
     head = f"""[Script Info]

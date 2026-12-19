@@ -5,7 +5,7 @@ import { Subtitle } from "./subtitles";
 type Props = {
   subtitles: Subtitle[];
   fontSize?: number;
-  bottom?: number;          // 距底部像素
+  bottom?: number;          // 距底部像素（基准宽度 720）
   bg?: string;              // 背景色
   color?: string;           // 文字色
   maxWidth?: number;        // 最大宽度，超出换行
@@ -16,7 +16,7 @@ type Props = {
 export const SubtitleLayer: React.FC<Props> = ({
   subtitles,
   fontSize = 42,
-  bottom = 60,
+  bottom,
   bg = "rgba(0,0,0,0.72)",
   color = "#ffffff",
   maxWidth = 1100,
@@ -26,6 +26,7 @@ export const SubtitleLayer: React.FC<Props> = ({
   const { height, width } = useVideoConfig();
   // 以 720p 为基准等比放大；取短边，手机竖屏（720x1280）不会把字放到出框
   const k = Math.min(height, width) / 720;
+  const bottomInset = bottom === undefined ? height * 0.2 : bottom * k;
   const active = subtitles.find((s) => frame >= s.s && frame <= s.e);
   if (!active) return null;
 
@@ -47,7 +48,7 @@ export const SubtitleLayer: React.FC<Props> = ({
       <div
         style={{
           position: "absolute",
-          bottom: bottom * k,
+          bottom: bottomInset,
           left: 0,
           right: 0,
           display: "flex",
