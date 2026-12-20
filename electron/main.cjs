@@ -1,0 +1,197 @@
+const { app, BrowserWindow, dialog, ipcMain } = require("electron");
+const { spawn, execFile } = require("node:child_process");
+const net = require("node:net");
+const path = require("node:path");
+const fs = require("node:fs");
+const http = require("node:http");
+
+let mainWindow = null;
+let pythonProcess = null;
+let servicePort = null;
+let shuttingDown = false;
+let logStream = null;
+
+const isWindows = process.platform === "win32";
+const projectRoot = app.isPackaged
+  ? path.join(process.resourcesPath, "app")
+  : path.resolve(__dirname, "..");
+
+function findPython() {
+  const candidates = [
+    process.env.ZEROFOCUS_PYTHON,
+    path.join(projectRoot, ".venv", "Scripts", "python.exe"),
+    path.join(projectRoot, "runtime", "python", "python.exe"),
+    path.join(projectRoot, ".venv", "bin", "python"),
+    "python",
+  ].filter(Boolean);
+
+  return candidates.find((candidate) =>
+    candidate === "python" || fs.existsSync(candidate)
+  ) || "python";
+}
+
+function reservePort() {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      const port = address && typeof address === "object" ? address.port : null;
+      server.close((error) => error ? reject(error) : resolve(port));
+    });
+  });
+}
+
+function waitForService(port, timeoutMs = 30000) {
+  const startedAt = Date.now();
+
+  return new Promise((resolve, reject) => {
+    const check = () => {
+      if (!pythonProcess || pythonProcess.exitCode !== null) {
+        reject(new Error("Python 服务在启动过程中退出，请检查 ZeroFocus 日志。"));
+        return;
+      }
+
+      const request = http.get(
+        { hostname: "127.0.0.1", port, path: "/", timeout: 1200 },
+        (response) => {
+          response.resume();
+          resolve();
+        }
+      );
+
+      request.on("error", () => {
+        if (Date.now() - startedAt >= timeoutMs) {
+          reject(new Error("等待 Python 服务启动超时。"));
+        } else {
+          setTimeout(check, 300);
+        }
+      });
+
+      request.on("timeout", () => request.destroy());
+    };
+
+    check();
+  });
+}
+
+function startPythonService() {
+  return new Promise(async (resolve, reject) => {
+    try {
+      servicePort = await reservePort();
+      const python = findPython();
+      const serverScript = path.join(projectRoot, "console", "server.py");
+
+      if (!fs.existsSync(serverScript)) {
+        throw new Error(`找不到 Python 服务入口：${serverScript}`);
+      }
+
+      const logDir = path.join(app.getPath("userData"), "logs");
+      fs.mkdirSync(logDir, { recursive: true });
+      logStream = fs.createWriteStream(path.join(logDir, "desktop-service.log"), { flags: "a" });
+
+      pythonProcess = spawn(python, [serverScript], {
+        cwd: projectRoot,
+        env: {
+          ...process.env,
+          ZEROFOCUS_PORT: String(servicePort),
+          PYTHONIOENCODING: "utf-8",
+          PYTHONUTF8: "1",
+        },
+        windowsHide: true,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+
+      pythonProcess.stdout.pipe(logStream, { end: false });
+      pythonProcess.stderr.pipe(logStream, { end: false });
+
+      pythonProcess.once("error", (error) => {
+        if (!shuttingDown) reject(new Error(`无法启动 Python：${error.message}`));
+      });
+
+      pythonProcess.once("exit", (code) => {
+        if (!shuttingDown && mainWindow && !mainWindow.isDestroyed()) {
+          dialog.showErrorBox(
+            "ZeroFocus 服务已停止",
+            `本地处理服务意外退出（退出码：${code ?? "未知"}）。请查看日志：${path.join(logDir, "desktop-service.log")}`
+          );
+        }
+      });
+
+      await waitForService(servicePort);
+      resolve();
+    } catch (error) {
+      reject(error);
+    }
+  });
+}
+
+function stopPythonService() {
+  if (!pythonProcess || pythonProcess.exitCode !== null) return;
+
+  const child = pythonProcess;
+  pythonProcess = null;
+
+  if (isWindows && child.pid) {
+    execFile("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true }, () => {});
+  } else {
+    child.kill("SIGTERM");
+  }
+}
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1440,
+    height: 920,
+    minWidth: 1080,
+    minHeight: 720,
+    backgroundColor: "#111318",
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  mainWindow.once("ready-to-show", () => mainWindow.show());
+  mainWindow.on("closed", () => {
+    mainWindow = null;
+  });
+
+  mainWindow.loadURL(`http://127.0.0.1:${servicePort}/`);
+}
+
+ipcMain.handle("desktop:get-info", () => ({
+  version: app.getVersion(),
+  platform: process.platform,
+  servicePort,
+  packaged: app.isPackaged,
+}));
+
+app.whenReady().then(async () => {
+  try {
+    await startPythonService();
+    createWindow();
+  } catch (error) {
+    dialog.showErrorBox("ZeroFocus 启动失败", error.message);
+    shuttingDown = true;
+    stopPythonService();
+    app.quit();
+  }
+
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0 && servicePort) createWindow();
+  });
+});
+
+app.on("before-quit", () => {
+  shuttingDown = true;
+  stopPythonService();
+  if (logStream) logStream.end();
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});
