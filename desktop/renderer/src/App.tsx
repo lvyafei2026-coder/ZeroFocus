@@ -130,7 +130,7 @@ export default function App() {
                 key={active}
                 className="legacy-tool-frame"
                 title={current.label}
-                src={`http://127.0.0.1:${desktopInfo.servicePort}${({ concat: "/concat?desktop=1", gif: "/gif?desktop=1", audio: "/record?desktop=1" } as Record<string, string>)[active] || "/?desktop=1"}`}
+                src={`http://127.0.0.1:${desktopInfo.servicePort}${({ gif: "/gif?desktop=1", audio: "/record?desktop=1" } as Record<string, string>)[active] || "/?desktop=1"}`}
                 onLoad={(event) => {
                   const frame = event.currentTarget;
                   try {
