@@ -232,3 +232,21 @@ h1 { margin: 0; color: #f0f2f8; font-size: 27px; line-height: 1.4; letter-spacin
 @media(max-width:1180px) {
   .native-editor-tools { grid-template-columns:minmax(0,1fr); }
 }
+
+
+/* Audio source and local render-task controls. */
+.native-audio-task-panel { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px 16px; padding:12px; background:#171b23; border:1px solid var(--line); border-radius:7px; }
+.native-audio-controls, .native-task-actions { display:flex; align-items:end; flex-wrap:wrap; gap:8px; }
+.native-audio-controls label { display:grid; gap:5px; color:#8993a6; font-size:9px; }
+.native-audio-controls select { width:min(370px,38vw); min-width:190px; height:30px; padding:0 8px; color:#dce2ef; background:#11151d; border:1px solid #ffffff18; border-radius:4px; font:inherit; font-size:9px; }
+.native-task-actions { justify-content:flex-end; }
+.native-task-status { grid-column:1/-1; display:grid; gap:7px; padding:9px 10px; color:#8f99aa; background:#11151d; border:1px solid #ffffff0b; border-radius:5px; font-size:9px; }
+.native-task-status > div { display:flex; align-items:center; gap:8px; }
+.native-task-status.is-running { color:#b8c7ff; border-color:#819aff35; }
+.native-task-status.is-error { color:#f09a9a; border-color:#e67e7e40; }
+.native-task-status pre { max-height:100px; overflow:auto; margin:0; padding-top:7px; color:#8d98aa; border-top:1px solid #ffffff10; white-space:pre-wrap; font:8px/1.6 ui-monospace,Consolas,monospace; }
+@media(max-width:1180px) {
+  .native-audio-task-panel { grid-template-columns:minmax(0,1fr); }
+  .native-task-actions { justify-content:flex-start; }
+  .native-audio-controls select { width:min(100%,400px); }
+}
