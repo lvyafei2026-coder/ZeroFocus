@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type ImageAsset = { name: string; size: number; mtime: number };
 type GifTask = { running: boolean; phase?: string; pct?: number; log?: string; done?: boolean; error?: string; out?: string };
@@ -30,7 +30,6 @@ export default function GifMaker({ servicePort }: { servicePort: number }) {
   const [message, setMessage] = useState("上传至少两张图片，然后按顺序生成 GIF。");
   const fileRef = useRef<HTMLInputElement>(null);
   const pollRef = useRef<number | null>(null);
-  const byName = useMemo(() => new Map(images.map((image) => [image.name, image])), [images]);
   const total = picked.length * hold + (picked.length > 1 && transition !== "cut" ? trans : 0);
   const progress = Math.max(0, Math.min(100, (task.pct || 0) * 100));
   const outputName = task.out?.split(/[\\/]/).pop() || "";
