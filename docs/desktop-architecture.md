@@ -41,6 +41,16 @@ Electron Main
 
 ### Phase 1 — 桌面运行壳
 
+当前已提交基础代码（尚未进行本机运行验证）：
+
+- `electron/main.cjs`：创建窗口、启动 Python 服务、等待服务就绪、记录服务日志、关闭时清理本实例启动的进程树。
+- `electron/preload.cjs`：通过 contextBridge 暴露最小桌面信息接口。
+- `package.json`：增加 `desktop:dev` 启动命令，并固定 Electron 稳定版依赖。
+- `console/server.py`：支持 `ZEROFOCUS_PORT` 环境变量；未设置时继续使用 3001。
+- Electron 使用动态本地端口，并启用单实例锁、contextIsolation、sandbox，关闭 Node Integration。
+
+接下来仍需完成依赖锁文件更新、本机启动验证和打包配置。
+
 1. 在现有重构分支增加 Electron 主进程和 Preload。
 2. Electron 启动时检查/启动 Python 服务，服务就绪后创建窗口。
 3. 窗口关闭时清理由本次 Electron 实例启动的服务进程；不能误杀用户已有的独立服务。
@@ -82,3 +92,13 @@ Electron Main
 - 已建立 `refactor/desktop-ui` 分支。
 - 已完成第一轮深色工作台 CSS 主题，当前主要覆盖主操作台。
 - 尚未创建 Electron 工程、尚未迁移 React UI、尚未打包或进行 Windows 实机验证。
+
+
+## 本轮实现记录
+
+- Electron 主进程已创建，开发模式下从项目目录查找 `.venv/Scripts/python.exe`、`runtime/python/python.exe`，最后回退到系统 PATH 中的 `python`。
+- 服务日志写入 Electron 的用户数据目录下的 `logs/desktop-service.log`。
+- Windows 退出时仅对本次启动的 Python PID 执行进程树清理；不会通过端口号查杀进程。
+- `package-lock.json` 尚未重新生成。当前环境无法访问 npm registry/GitHub 网络；在本地执行一次 `npm install` 后应提交更新后的锁文件，再使用 `npm run desktop:dev` 验证。
+- 当前仍是过渡阶段：Electron 窗口加载现有 Python 本地页面，React renderer 尚未建立。
+- 未进行 Windows 实机运行、安装或构建测试。
