@@ -284,15 +284,25 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
     if (project?.writing) { setMessage("视频仍在录制或写入中，请完成后再处理"); return; }
     if (kind === "gensrt" && data?.hasSrt && !window.confirm("自动识别会覆盖当前字幕稿，确定继续吗？")) return;
     setBusy(true);
+    const initialLog = kind === "gensrt"
+      ? "正在向本地服务提交自动字幕识别请求…"
+      : "正在提交处理任务…";
+    setTask({ running: true, phase: kind === "gensrt" ? "正在启动字幕识别…" : "正在提交任务…", log: initialLog, done: false, error: "" });
+    setMessage(initialLog);
     try {
       if (kind !== "gensrt") await saveBeforeTask();
       const result = await post(`/api/${kind}`, { stem });
+      const acceptedLog = kind === "gensrt"
+        ? "本地服务已接受字幕识别请求。正在启动识别进程，稍后会显示模型加载及识别输出。"
+        : "本地服务已接受任务，正在等待处理输出。";
       setMessage(kind === "gensrt" ? "已提交自动字幕识别任务" :
         kind === "burn" ? "已提交字幕烧录任务" :
         kind === "render" ? "已提交完整重渲任务" : "已提交一键成片任务");
-      setTask((current) => ({ ...current, running: true, phase: kind === "gensrt" ? "正在启动字幕识别…" : "任务已提交", log: kind === "gensrt" ? "已提交字幕识别请求，正在等待本地识别进程启动…" : current.log, error: "", done: false }));
+      setTask((current) => ({ ...current, running: true, phase: kind === "gensrt" ? "正在准备字幕识别…" : "任务已提交", log: acceptedLog, error: "", done: false }));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "任务提交失败");
+      const detail = error instanceof Error ? error.message : "任务提交失败";
+      setMessage(detail);
+      setTask({ running: false, phase: "任务提交失败", log: detail, done: false, error: detail });
     } finally { setBusy(false); }
   };
   const percent = (frame: number) => totalFrames ? Math.max(0, Math.min(100, frame / totalFrames * 100)) : 0;
@@ -333,7 +343,7 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
         </div>
         <div className={task.running ? "native-task-status is-running" : task.error ? "native-task-status is-error" : "native-task-status"}>
           <div><span className="state-dot" />{task.running ? (task.phase || "正在处理…") : task.error ? `处理失败：${task.error}` : task.done ? "最近任务已完成" : "处理服务就绪"}</div>
-          <pre className="native-task-log">{task.log || (task.running ? "正在等待处理进程输出…" : "暂无任务日志。启动自动字幕识别后，处理阶段和日志会显示在这里。")}</pre>
+          <pre className="native-task-log">{task.log || (task.running ? "正在等待处理进程输出…" : "尚未收到后端日志。请确认任务已启动；如果持续没有输出，请检查本地服务连接。")}</pre>
         </div>
       </section>
 
