@@ -205,3 +205,30 @@ h1 { margin: 0; color: #f0f2f8; font-size: 27px; line-height: 1.4; letter-spacin
   .native-subtitle-panel { min-height:380px; }
   .native-project-meta { display:none; }
 }
+
+
+/* Native editor timeline, zoom markers, cut ranges and image overlays. */
+.native-preview-actions { display:flex; align-items:center; gap:10px; padding:8px 12px; border-top:1px solid var(--line); }
+.native-preview-actions > span { color:#818b9d; font-size:8px; }
+.native-video.zoom-target { cursor:crosshair; }
+.native-timeline-panel, .native-tool-card { min-width:0; overflow:hidden; background:#171b23; border:1px solid var(--line); border-radius:7px; }
+.native-timeline-lanes { display:grid; gap:10px; padding:12px 14px 14px; }
+.native-lane { display:grid; grid-template-columns:74px minmax(0,1fr); align-items:center; gap:12px; }
+.native-lane > label { color:#8993a6; font-size:9px; }
+.native-lane-track { position:relative; height:23px; overflow:hidden; background:repeating-linear-gradient(90deg,#252b37 0,#252b37 1px,transparent 1px,transparent 5%); border:1px solid #ffffff12; border-radius:4px; }
+.native-lane-marker { position:absolute; top:2px; width:9px; height:17px; padding:0; transform:translateX(-50%); border:0; background:#e7b86d; clip-path:polygon(50% 100%,0 0,100% 0); cursor:pointer; }
+.native-lane-range { position:absolute; top:4px; min-width:3px; height:13px; padding:0; border:1px solid transparent; border-radius:2px; cursor:pointer; }
+.native-lane-range.cut { background:#df747455; border-color:#e68a8a88; }
+.native-lane-range.subtitle { background:#819aff40; border-color:#8ea5ff75; }
+.native-lane-range.overlay { background:#64c7ad45; border-color:#78d8bd80; }
+.native-editor-tools { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; }
+.native-tool-card .native-panel-heading { min-height:49px; }
+.native-tool-controls { display:flex; flex-wrap:wrap; align-items:end; gap:9px; padding:12px; }
+.native-tool-controls label { display:grid; gap:5px; color:#8791a4; font-size:8px; }
+.native-tool-controls input[type="number"] { width:90px; height:29px; padding:0 7px; color:#dce2ef; background:#1b202a; border:1px solid #ffffff14; border-radius:4px; font:inherit; font-size:9px; }
+.native-tool-controls input[type="file"] { min-width:0; max-width:230px; color:#aab3c4; font:inherit; font-size:8px; }
+.native-tool-hint { display:block; padding:0 12px 11px; color:#778196; font-size:8px; line-height:1.6; }
+.native-overlay-preview { display:block; max-width:100px; max-height:72px; object-fit:contain; margin:0 12px 5px; border:1px solid #ffffff20; border-radius:4px; background:#0b0d12; }
+@media(max-width:1180px) {
+  .native-editor-tools { grid-template-columns:minmax(0,1fr); }
+}
