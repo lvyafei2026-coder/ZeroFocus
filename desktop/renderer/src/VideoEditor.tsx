@@ -261,10 +261,16 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
     }
     const item: Overlay = { s, e, img: name };
     if (/\.gif$/i.test(name) && duration) item.dur = duration;
-    const next = [...overlays, item].sort((a, b) => a.s - b.s);
-    setOverlays(next); void persist("overlays", next);
-    setOverlayName(""); setOverlayPreview(""); setOverlayFile(null); setOverlayDuration(0);
-    setMessage("图片覆盖已添加到时间轴");
+    if (selectedOverlayIndex >= 0) {
+      const next = overlays.map((current, index) => index === selectedOverlayIndex ? item : current).sort((a, b) => a.s - b.s);
+      setOverlays(next); void persist("overlays", next);
+      setMessage("图片覆盖修改已保存");
+    } else {
+      const next = [...overlays, item].sort((a, b) => a.s - b.s);
+      setOverlays(next); void persist("overlays", next);
+      setMessage("图片覆盖已添加到时间轴");
+    }
+    cancelOverlayEdit();
   };
 
   const uploadAudioBlob = async (blob: Blob, name: string) => {
