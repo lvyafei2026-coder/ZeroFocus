@@ -187,7 +187,7 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
       setMessage("请先上传图片，并填写有效的起止帧"); return;
     }
     const item: Overlay = { s, e, img: overlayName };
-    if (/\\.gif$/i.test(overlayName) && overlayDuration) item.dur = overlayDuration;
+    if (/\.gif$/i.test(overlayName) && overlayDuration) item.dur = overlayDuration;
     const next = [...overlays, item].sort((a, b) => a.s - b.s);
     setOverlays(next); void persist("overlays", next);
     setOverlayName(""); setOverlayPreview(""); setOverlayFile(null); setOverlayDuration(0);
