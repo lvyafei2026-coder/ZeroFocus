@@ -280,3 +280,9 @@ h1 { margin: 0; color: #f0f2f8; font-size: 27px; line-height: 1.4; letter-spacin
 .app-shell .workspace-footer {
   font-size: calc(1em + 5px);
 }
+
+/* Keep sidebar navigation typography aligned with the 14px controls in the editor workspace. */
+.app-shell .nav-item,
+.app-shell .nav-label {
+  font-size: 14px;
+}
