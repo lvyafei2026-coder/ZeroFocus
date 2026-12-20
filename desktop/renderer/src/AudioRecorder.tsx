@@ -35,7 +35,21 @@ export default function AudioRecorder({ servicePort }: { servicePort: number }) 
       setClips((data.clips || []) as AudioClip[]);
     } catch (error) { updateStatus(error instanceof Error ? error.message : "读取音频库失败", "error"); }
   }, [base]);
-  useEffect(() => {\n    mountedRef.current = true;\n    void load();\n    return () => {\n      mountedRef.current = false;\n      cancelRef.current = true;\n      recordingRef.current = false;\n      if (timerRef.current !== null) window.clearInterval(timerRef.current);\n      if (animationRef.current !== null) cancelAnimationFrame(animationRef.current);\n      streamRef.current?.getTracks().forEach((track) => track.stop());\n      void audioContextRef.current?.close().catch(() => undefined);\n      const recorder = recorderRef.current;\n      if (recorder && recorder.state !== "inactive") { try { recorder.stop(); } catch { /* already stopped */ } }\n    };\n  }, [load]);
+  useEffect(() => {
+    mountedRef.current = true;
+    void load();
+    return () => {
+      mountedRef.current = false;
+      cancelRef.current = true;
+      recordingRef.current = false;
+      if (timerRef.current !== null) window.clearInterval(timerRef.current);
+      if (animationRef.current !== null) cancelAnimationFrame(animationRef.current);
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      void audioContextRef.current?.close().catch(() => undefined);
+      const recorder = recorderRef.current;
+      if (recorder && recorder.state !== "inactive") { try { recorder.stop(); } catch { /* already stopped */ } }
+    };
+  }, [load]);
 
   const releaseCapture = async () => {
     recordingRef.current = false;
