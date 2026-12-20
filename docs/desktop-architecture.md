@@ -193,3 +193,8 @@ Electron 基础启动已由用户在 Windows 本机验证通过；新增 React r
 - renderer 的 JSON `POST` 请求会先触发浏览器 CORS `OPTIONS` 预检。Python `BaseHTTPRequestHandler` 原先只处理 GET/POST，未实现 OPTIONS，导致请求在到达 `/api/gensrt` 等业务路由前被浏览器拦截，并在界面显示 `Failed to fetch`。
 - 为本地 API 增加 OPTIONS 预检响应，明确允许 GET/POST/OPTIONS、Content-Type 请求头及 localhost 私有网络访问；实际业务请求仍由原有 GET/POST 路由处理。
 - 本次修改针对请求传输层，不改变字幕识别、任务调度或媒体处理逻辑。需要在 Windows 本机重启桌面端后验证自动字幕识别及其他 JSON POST 操作。
+
+### 左侧导航字号回调
+
+- 左侧导航菜单此前随桌面全局字号调整额外放大 5px，视觉上明显大于工作区右侧属性面板及编辑器控件。
+- 将导航菜单项和分组标签统一调整为 14px，与工作区常用控件字号保持一致；不影响首页正文、工具页面和右侧属性面板字号。
