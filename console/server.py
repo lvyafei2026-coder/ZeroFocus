@@ -400,6 +400,20 @@ def job_oneclick(stem=None):
         if proj.get("writing"):
             raise RuntimeError("这个文件还在录制/写入中，等录完再出片")
         _ensure_srt(proj)
+        if not proj["hasOriginal"]:
+            raise RuntimeError("缺原片，无法重新应用缩放设置")
+        env = dict(os.environ)
+        _tmp = _paths.temp_dir()
+        env.update(TEMP=_tmp, TMP=_tmp, TMPDIR=_tmp)
+        task_phase("正在生成缩放底片…")
+        task_log("读取当前缩放点和 config.json 中的缩放参数")
+        render_code = run_cmd_stream([
+            NODE, os.path.join(ROOT, "scripts", "oneclick.mjs"),
+            proj["original"], "--base", "--clicks-file", edit_path(proj["stem"], "clicks")
+        ], env=env)
+        if render_code != 0 or not os.path.exists(proj["base"]):
+            raise RuntimeError("缩放底片生成失败，请检查任务日志")
+        task_phase("正在合成字幕和剪辑效果…")
         _do_burn(proj)
         task_log(f"\n完成：{proj['final']}")
         task_finish()
