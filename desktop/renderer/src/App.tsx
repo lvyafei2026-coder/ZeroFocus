@@ -128,6 +128,22 @@ export default function App() {
                 className="legacy-tool-frame"
                 title={current.label}
                 src={`http://127.0.0.1:${desktopInfo.servicePort}${({ concat: "/concat?desktop=1", gif: "/gif?desktop=1", audio: "/record?desktop=1" } as Record<string, string>)[active] || "/?desktop=1"}`}
+                onLoad={(event) => {
+                  const frame = event.currentTarget;
+                  try {
+                    const doc = frame.contentDocument;
+                    if (!doc || doc.getElementById("zerofocus-desktop-font-scale")) return;
+                    const style = doc.createElement("style");
+                    style.id = "zerofocus-desktop-font-scale";
+                    style.textContent = `
+                      body, button, input, select, textarea, label, p, li, td, th,
+                      .hint, .help, .description, .status, .toolbar, .panel-title,
+                      .section-title, .field-label, .form-label, .tab, .nav-item,
+                      small, h1, h2, h3, h4 { font-size: calc(1em + 5px) !important; }
+                    `;
+                    doc.head.appendChild(style);
+                  } catch { /* local tool frame may not be ready for style injection */ }
+                }}
               />
             ) : (
               <div className="tool-frame-loading">正在连接本地工作服务…</div>
