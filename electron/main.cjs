@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, Menu } = require("electron");
 const { spawn, execFile } = require("node:child_process");
 const net = require("node:net");
 const path = require("node:path");
@@ -148,7 +148,8 @@ function createWindow() {
     height: 920,
     minWidth: 1080,
     minHeight: 720,
-    backgroundColor: "#0b0e14",
+    backgroundColor: "#171717",
+    autoHideMenuBar: true,
     show: false,
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
@@ -178,7 +179,8 @@ function openLegacyWorkbench() {
     minWidth: 1080,
     minHeight: 720,
     title: "ZeroFocus · 旧版工作台",
-    backgroundColor: "#0b0e14",
+    backgroundColor: "#171717",
+    autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
@@ -209,6 +211,8 @@ app.on("second-instance", () => {
 
 app.whenReady().then(async () => {
   if (!hasSingleInstanceLock) return;
+  // Remove Electron default File / Edit / View / Window menu from desktop windows.
+  Menu.setApplicationMenu(null);
   try {
     await startPythonService();
     createWindow();
