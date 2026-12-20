@@ -6,7 +6,8 @@
   "scripts": {
     "studio": "remotion studio",
     "render": "remotion render src/index.ts AutoZoom out/demo.mp4",
-    "desktop:dev": "electron ."
+    "desktop:dev": "concurrently -k \"vite --config desktop/vite.config.ts\" \"wait-on http://127.0.0.1:5173 && cross-env ZEROFOCUS_RENDERER_URL=http://127.0.0.1:5173 electron .\"",
+    "desktop:build": "vite build --config desktop/vite.config.ts"
   },
   "dependencies": {
     "@remotion/cli": "4.0.290",
@@ -15,8 +16,14 @@
     "react-dom": "19.0.0"
   },
   "devDependencies": {
-    "electron": "45.8.2",
     "@types/react": "19.0.0",
-    "typescript": "5.8.2"
+    "@types/react-dom": "19.0.0",
+    "@vitejs/plugin-react": "4.4.1",
+    "concurrently": "9.1.2",
+    "cross-env": "7.0.3",
+    "electron": "45.8.2",
+    "typescript": "5.8.2",
+    "vite": "6.4.1",
+    "wait-on": "8.0.3"
   }
 }
