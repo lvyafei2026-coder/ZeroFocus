@@ -41,20 +41,20 @@ Electron Main
 
 ### Phase 1 — 桌面运行壳
 
-当前已提交基础代码（尚未进行本机运行验证）：
+当前已提交基础代码，用户已在 Windows 本机确认 Electron 可以正常启动并正确显示原有操作台：
 
 - `electron/main.cjs`：创建窗口、启动 Python 服务、等待服务就绪、记录服务日志、关闭时清理本实例启动的进程树。
-- `electron/preload.cjs`：通过 contextBridge 暴露最小桌面信息接口。
-- `package.json`：增加 `desktop:dev` 启动命令，并固定 Electron 稳定版依赖。
+- `electron/preload.cjs`：通过 contextBridge 暴露桌面信息查询和打开旧版工作台两个白名单接口。
+- `package.json`：增加 Electron、Vite、React renderer 的开发/构建/类型检查命令。
 - `console/server.py`：支持 `ZEROFOCUS_PORT` 环境变量；未设置时继续使用 3001。
 - Electron 使用动态本地端口，并启用单实例锁、contextIsolation、sandbox，关闭 Node Integration。
 
-接下来仍需完成依赖锁文件更新、本机启动验证和打包配置。
+Electron 基础启动已由用户在 Windows 本机验证通过；新增 React renderer 后，需要重新安装依赖并验证新的桌面界面。
 
 1. 在现有重构分支增加 Electron 主进程和 Preload。
 2. Electron 启动时检查/启动 Python 服务，服务就绪后创建窗口。
 3. 窗口关闭时清理由本次 Electron 实例启动的服务进程；不能误杀用户已有的独立服务。
-4. 第一阶段允许 Electron 窗口暂时加载现有本地页面，以复用已有 API 和页面功能。
+4. 第一阶段先由 Electron 加载 React renderer；旧版本地页面通过独立窗口保留，继续复用现有 API 和页面功能。
 5. 增加开发启动命令，暂不改动现有 Windows 安装脚本和正式分发方式。
 
 ### Phase 2 — UI 统一与 React 迁移
@@ -91,7 +91,9 @@ Electron Main
 
 - 已建立 `refactor/desktop-ui` 分支。
 - 已完成第一轮深色工作台 CSS 主题，当前主要覆盖主操作台。
-- 尚未创建 Electron 工程、尚未迁移 React UI、尚未打包或进行 Windows 实机验证。
+- Electron 基础运行壳已在 Windows 本机启动验证通过。
+- 已建立 React + Vite renderer 工作台骨架；当前工具导航和页面为迁移占位，不代表原有功能已全部迁移。
+- 尚未完成 React renderer 的本机验证、功能迁移和安装包构建。
 
 
 ## 本轮实现记录
@@ -100,5 +102,9 @@ Electron Main
 - 服务日志写入 Electron 的用户数据目录下的 `logs/desktop-service.log`。
 - Windows 退出时仅对本次启动的 Python PID 执行进程树清理；不会通过端口号查杀进程。
 - `package-lock.json` 尚未重新生成。当前环境无法访问 npm registry/GitHub 网络；在本地执行一次 `npm install` 后应提交更新后的锁文件，再使用 `npm run desktop:dev` 验证。
-- 当前仍是过渡阶段：Electron 窗口加载现有 Python 本地页面，React renderer 尚未建立。
-- 未进行 Windows 实机运行、安装或构建测试。
+- Electron 基础壳已在用户 Windows 环境成功启动；此前 localhost 页面验证通过。
+- 本轮新增 React + Vite renderer：主工作台导航、工具卡片、本地服务状态、旧版工作台入口。
+- Electron 开发模式通过 `ZEROFOCUS_RENDERER_URL` 加载 Vite；未设置时加载 `desktop/renderer-dist/index.html`。
+- 原版操作台由独立窗口打开，功能迁移期间继续可用。
+- React renderer 尚待本机验证；依赖锁文件需在新增 Vite 依赖后重新执行 `npm install` 更新。
+- 尚未迁移字幕编辑、时间轴、拼接、GIF、录音等实际业务界面；尚未配置安装包构建。
