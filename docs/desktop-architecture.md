@@ -107,6 +107,9 @@ Electron 基础启动已由用户在 Windows 本机验证通过；新增 React r
 - 根据 Windows 桌面体验反馈，移除 renderer 内重复的网页式顶部工具栏；保留 Electron 自带原生窗口标题栏。
 - 移除 Electron 默认的 File / Edit / View / Window 应用菜单，主窗口和旧版工作台窗口均不再显示菜单栏。
 - 左侧导航调整为 Windows Fluent 风格：Segoe UI 字体、分组导航、简洁图标、悬停/选中状态和底部服务状态区。
+- 主界面按 FocuSee 类创作软件的多面板思路重构：左侧工具导航、中间主工作区、右侧状态/属性面板；工具页面增加中央画布与底部时间轴区域占位。
+- 首页从四张大卡片改为紧凑的工具启动列表和工作区状态面板，降低网页后台感。
+- 明确当前画布、时间轴和检查器是界面迁移骨架，尚未连接真实编辑数据与处理接口。
 - Electron 开发模式通过 `ZEROFOCUS_RENDERER_URL` 加载 Vite；未设置时加载 `desktop/renderer-dist/index.html`。
 - 原版操作台由独立窗口打开，功能迁移期间继续可用。
 - React renderer 尚待本机验证；依赖锁文件需在新增 Vite 依赖后重新执行 `npm install` 更新。
