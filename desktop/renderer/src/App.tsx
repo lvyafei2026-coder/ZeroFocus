@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import VideoEditor from "./VideoEditor";
 import ConcatTool from "./ConcatTool";
+import GifMaker from "./GifMaker";
+import AudioRecorder from "./AudioRecorder";
 
 type DesktopInfo = {
   version: string;
@@ -125,12 +127,16 @@ export default function App() {
               <VideoEditor servicePort={desktopInfo.servicePort} />
             ) : active === "concat" ? (
               <ConcatTool servicePort={desktopInfo.servicePort} />
+            ) : active === "gif" ? (
+              <GifMaker servicePort={desktopInfo.servicePort} />
+            ) : active === "audio" ? (
+              <AudioRecorder servicePort={desktopInfo.servicePort} />
             ) : (
               <iframe
                 key={active}
                 className="legacy-tool-frame"
                 title={current.label}
-                src={`http://127.0.0.1:${desktopInfo.servicePort}${({ gif: "/gif?desktop=1", audio: "/record?desktop=1" } as Record<string, string>)[active] || "/?desktop=1"}`}
+                src={`http://127.0.0.1:${desktopInfo.servicePort}/?desktop=1`}
                 onLoad={(event) => {
                   const frame = event.currentTarget;
                   try {
