@@ -214,14 +214,16 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
   const addOverlay = async () => {
     let name = overlayName;
     let duration = overlayDuration;
+    let justUploaded = false;
     if (!name && overlayFile) {
       const uploaded = await uploadOverlay();
       if (!uploaded) return;
       name = uploaded.name;
       duration = uploaded.duration;
+      justUploaded = true;
     }
     const s = Number(overlayStart);
-    const e = duration && /\.gif$/i.test(name)
+    const e = justUploaded && duration && /\.gif$/i.test(name)
       ? s + Math.max(1, Math.round(duration * fps)) - 1
       : Number(overlayEnd);
     if (!name || !Number.isInteger(s) || !Number.isInteger(e) || s < 0 || e < s || (totalFrames && e >= totalFrames)) {
