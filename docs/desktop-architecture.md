@@ -247,3 +247,15 @@ Electron 基础启动已由用户在 Windows 本机验证通过；新增 React r
 - 开始/停止拼接、进度与日志轮询、完成结果播放及跳转剪辑均复用原有 `/api/concat/run`、`/api/concat/cancel`、`/api/concat/task` 和 `/api/concat/stream`，底层 `scripts/concat_videos.py` 不变。
 - 浏览器旧版 `/concat` 页面及接口保持不变；本次仅将 Electron 桌面端入口切换到 React 页面。
 - 本次为代码迁移，尚未在 Windows 本机执行 TypeScript 检查、构建或拼接回归。需验证素材扫描、拖动排序、封面上传、各项参数和任务完成/取消。
+
+
+### React GIF 制作与录音页面迁移
+
+- 新增 `desktop/renderer/src/GifMaker.tsx`，Electron 的 GIF 制作入口改为 React 原生页面。
+- GIF 页面复用既有 `/api/gif/list`、`/api/gif/image`、`/api/gif/upload`、`/api/gif/delete`、`/api/gif/run`、`/api/gif/cancel`、`/api/gif/task` 和 `/api/gif/gif`。
+- 保留图片批量上传、拖入图片、剪贴板截图、素材删除与选择、播放序列拖动/调整顺序、18 种转场、过渡时长、单帧停留、循环次数、尺寸、帧率、背景色、输出名、任务进度/日志、预览和下载。
+- 新增 `desktop/renderer/src/AudioRecorder.tsx`，Electron 的录音/音频库入口改为 React 原生页面。
+- 录音页面使用浏览器 MediaRecorder 和 Web Audio API 获取本机麦克风、显示实时音量波形、计时、保存或取消录音；音频文件上传、列表、试听、删除均复用现有 `/api/audio/*` 接口。
+- Electron 主进程仅向打包后的本地 `file://` renderer 授予 media 权限，以支持麦克风录音；其他权限仍不放行。录音仍受系统麦克风隐私设置和设备状态约束。
+- `desktop/renderer/src/App.tsx` 已将 GIF、录音入口切换到 React 组件，不再使用旧 HTML iframe；浏览器旧版 `/gif` 和 `/record` 页面及 Python 处理逻辑保持不变。
+- 本次尚未在 Windows 本机验证麦克风授权、录音保存、拖拽/剪贴板上传和 GIF 实际生成；需在桌面端进行回归。
