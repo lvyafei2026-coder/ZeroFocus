@@ -105,7 +105,7 @@ export default function App() {
                   <h2>创作工具</h2>
                   <p>选择一个工具开始处理</p>
                 </div>
-                <span className="section-count">05 TOOLS</span>
+                <span className="section-count">04 TOOLS</span>
               </div>
               <div className="tool-grid">
                 {sections.slice(1).map((section, index) => (
