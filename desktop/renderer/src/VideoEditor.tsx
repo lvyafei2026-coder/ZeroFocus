@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { MouseEvent } from "react";
+import { useRef } from "react";
 
 type Project = { stem: string; hasOriginal: boolean; hasBase: boolean; hasSrt: boolean; hasFinal: boolean; writing: boolean };
 type Cue = { s: number; e: number; t: string };
@@ -47,6 +48,11 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
   const [overlayDuration, setOverlayDuration] = useState(0);
   const [audioChoice, setAudioChoice] = useState("");
   const [task, setTask] = useState<TaskState>({ running: false, phase: "", log: "", done: false, error: "" });
+  const [recording, setRecording] = useState(false);
+  const [audioFile, setAudioFile] = useState<File | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
 
   const load = useCallback(async (selected?: string) => {
     setBusy(true);
@@ -193,6 +199,65 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
     setOverlayName(""); setOverlayPreview(""); setOverlayFile(null); setOverlayDuration(0);
   };
 
+  const uploadAudioBlob = async (blob: Blob, name: string) => {
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("读取音频失败"));
+      reader.onerror = () => reject(new Error("读取音频失败"));
+      reader.readAsDataURL(blob);
+    });
+    const result = await post("/api/audio/upload", { data: dataUrl, name });
+    if (!result.ok) throw new Error(result.err || "音频上传失败");
+    await load(stem);
+    setMessage(`音频已保存：${result.name}`);
+  };
+  const startRecording = async () => {
+    try {
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error("当前环境不支持麦克风录音");
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
+      const mimeType = candidates.find((mime) => MediaRecorder.isTypeSupported(mime)) || "";
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      recorderRef.current = recorder;
+      chunksRef.current = [];
+      recorder.ondataavailable = (event) => { if (event.data.size) chunksRef.current.push(event.data); };
+      recorder.onstop = async () => {
+        const mime = recorder.mimeType || "audio/webm";
+        const extension = mime.includes("mp4") ? ".m4a" : mime.includes("ogg") ? ".ogg" : ".webm";
+        const blob = new Blob(chunksRef.current, { type: mime });
+        stream.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+        recorderRef.current = null;
+        setRecording(false);
+        if (!blob.size) { setMessage("录音为空，请重试"); return; }
+        setBusy(true);
+        try { await uploadAudioBlob(blob, `录音${extension}`); }
+        catch (error) { setMessage(error instanceof Error ? error.message : "保存录音失败"); }
+        finally { setBusy(false); }
+      };
+      recorder.start(200);
+      setRecording(true);
+      setMessage("正在录音，点击停止后自动保存到本地音频库");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "无法启动麦克风录音");
+    }
+  };
+  const stopRecording = () => {
+    if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+  };
+  const uploadAudioFile = async () => {
+    if (!audioFile) return;
+    setBusy(true);
+    try { await uploadAudioBlob(audioFile, audioFile.name); setAudioFile(null); }
+    catch (error) { setMessage(error instanceof Error ? error.message : "上传音频失败"); }
+    finally { setBusy(false); }
+  };
+  useEffect(() => () => {
+    if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+  }, []);
+
   const chooseAudio = async (name: string) => {
     if (!stem) return;
     setBusy(true);
@@ -253,10 +318,13 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
             </select>
           </label>
           <button className="native-quiet-button" onClick={() => void load(stem)} disabled={busy || task.running}>刷新音频库</button>
+          <button className={recording ? "native-record-button is-recording" : "native-quiet-button"} onClick={() => recording ? stopRecording() : void startRecording()} disabled={busy || task.running}>{recording ? "停止并保存录音" : "录制旁白"}</button>
+          <label className="native-audio-upload">上传音频<input type="file" accept="audio/*,.webm,.wav,.mp3,.m4a,.aac,.flac,.ogg" onChange={(event) => setAudioFile(event.target.files?.[0] ?? null)} /></label>
+          {audioFile && <button className="native-quiet-button" onClick={() => void uploadAudioFile()} disabled={busy || task.running}>上传「{audioFile.name}」</button>}
           <button className="native-quiet-button" onClick={() => void startTask("gensrt")} disabled={!stem || busy || task.running}>自动识别字幕</button>
         </div>
         <div className="native-task-actions">
-          <button className="native-quiet-button" onClick={() => void startTask("burn")} disabled={!stem || busy || task.running}>烧录字幕</button>
+          <button className="native-quiet-button" onClick={() => void startTask("burn")} disabled={!stem || busy || task.running || (!data?.hasSrt && !cues.length)}>烧录字幕</button>
           <button className="native-quiet-button" onClick={() => void startTask("render")} disabled={!stem || busy || task.running}>完整重渲（含缩放）</button>
           <button className="native-save-button" onClick={() => void startTask("oneclick")} disabled={!stem || busy || task.running}>一键成片</button>
         </div>
