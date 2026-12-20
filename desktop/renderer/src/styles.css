@@ -250,3 +250,9 @@ h1 { margin: 0; color: #f0f2f8; font-size: 27px; line-height: 1.4; letter-spacin
   .native-task-actions { justify-content:flex-start; }
   .native-audio-controls select { width:min(100%,400px); }
 }
+
+
+.native-audio-upload { display:inline-flex; align-items:center; height:29px; padding:0 10px; color:#b9c2d5; background:#ffffff08; border:1px solid #ffffff16; border-radius:5px; font-size:9px; cursor:pointer; }
+.native-audio-upload input { display:none; }
+.native-record-button { height:29px; padding:0 10px; color:#ffd4d4; background:#a83c4430; border:1px solid #d56a7355; border-radius:5px; font:inherit; font-size:9px; }
+.native-record-button.is-recording { color:#fff; background:#b83d48; border-color:#ed7881; }
