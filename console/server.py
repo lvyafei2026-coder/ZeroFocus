@@ -1724,6 +1724,17 @@ class Handler(BaseHTTPRequestHandler):
                 pass
             return self._json({"ok": False, "err": str(e)})
 
+    def do_OPTIONS(self):
+        # React renderer runs from file:// and calls the dynamic localhost API.
+        # JSON POST requests trigger a browser CORS preflight before do_POST.
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Private-Network", "true")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def do_GET(self):
         from urllib.parse import urlparse, parse_qs
         u = urlparse(self.path); path = u.path; q = parse_qs(u.query)
