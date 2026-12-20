@@ -49,6 +49,7 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
   const [overlayName, setOverlayName] = useState("");
   const [overlayPreview, setOverlayPreview] = useState("");
   const [overlayDuration, setOverlayDuration] = useState(0);
+  const [selectedOverlayIndex, setSelectedOverlayIndex] = useState(-1);
   const [audioChoice, setAudioChoice] = useState("");
   const [task, setTask] = useState<TaskState>({ running: false, phase: "", log: "", done: false, error: "" });
   const [recording, setRecording] = useState(false);
@@ -73,6 +74,8 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
       setZoomSettings(next.zoomSettings ?? { scale: 1.75, zoomIn: 14, hold: 30, zoomOut: 20 });
       setCuts(next.cuts ?? []);
       setOverlays(next.overlays ?? []);
+      setSelectedOverlayIndex(-1);
+      setOverlayFile(null); setOverlayName(""); setOverlayPreview(""); setOverlayDuration(0);
       setAudioChoice(next.audioChoice ?? "");
       setTask(next.task ?? { running: false, phase: "", log: "", done: false, error: "" });
       setMessage(next.stem ? "项目已加载" : "还没有可剪辑的视频项目");
@@ -213,6 +216,29 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
       if (Number(overlayStart) > frame) setOverlayStart(String(frame));
       setMessage(`图片覆盖结束帧已设为 ${frame}`);
     }
+  };
+
+  const selectOverlay = (overlay: Overlay, index: number) => {
+    setSelectedOverlayIndex(index);
+    setOverlayStart(String(overlay.s));
+    setOverlayEnd(String(overlay.e));
+    setOverlayName(overlay.img);
+    setOverlayFile(null);
+    setOverlayDuration(overlay.dur || 0);
+    setOverlayPreview(`${base}/api/image?name=${encodeURIComponent(overlay.img)}&t=${Date.now()}`);
+    seekToFrame(overlay.s);
+    setMessage(`已选中图片覆盖：${overlay.img}，可修改起止帧后保存`);
+  };
+  const cancelOverlayEdit = () => {
+    setSelectedOverlayIndex(-1); setOverlayName(""); setOverlayPreview("");
+    setOverlayFile(null); setOverlayDuration(0); setOverlayStart("0"); setOverlayEnd("90");
+  };
+  const deleteOverlay = (index: number) => {
+    const next = overlays.filter((_, itemIndex) => itemIndex !== index);
+    setOverlays(next); void persist("overlays", next);
+    if (selectedOverlayIndex === index) cancelOverlayEdit();
+    else if (selectedOverlayIndex > index) setSelectedOverlayIndex((current) => current - 1);
+    setMessage("图片覆盖已删除");
   };
 
   const addOverlay = async () => {
@@ -477,7 +503,7 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
           <div className="native-lane"><label>缩放点</label><div className="native-lane-track">{clicks.map((point, i) => <button key={i} className="native-lane-marker zoom" style={{ left: `${percent(point.f)}%` }} title={`第 ${point.f} 帧 · 点击删除`} onClick={() => { const next = clicks.filter((_, index) => index !== i); setClicks(next); void persist("clicks", next); }} />)}</div></div>
           <div className="native-lane"><label>删除片段</label><div className="native-lane-track">{cuts.map((cut, i) => <button key={i} className="native-lane-range cut" style={{ left: `${percent(cut.s)}%`, width: `${Math.max(.3, percent(cut.e) - percent(cut.s))}%` }} title={`删除 ${cut.s}–${cut.e} 帧 · 点击删除`} onClick={() => { const next = cuts.filter((_, index) => index !== i); setCuts(next); void persist("cuts", next); }} />)}</div></div>
           <div className="native-lane"><label>字幕</label><div className="native-lane-track">{cues.map((cue, i) => <button key={i} className="native-lane-range subtitle" style={{ left: `${percent(cue.s)}%`, width: `${Math.max(.3, percent(cue.e) - percent(cue.s))}%` }} title={cue.t || `字幕 ${i + 1}`} onClick={() => seekToCue(cue)} />)}</div></div>
-          <div className="native-lane"><label>图片覆盖</label><div className="native-lane-track">{overlays.map((overlay, i) => <button key={i} className="native-lane-range overlay" style={{ left: `${percent(overlay.s)}%`, width: `${Math.max(.3, percent(overlay.e) - percent(overlay.s))}%` }} title={`${overlay.img} · 点击删除`} onClick={() => { const next = overlays.filter((_, index) => index !== i); setOverlays(next); void persist("overlays", next); }} />)}</div></div>
+          <div className="native-lane"><label>图片覆盖</label><div className="native-lane-track">{overlays.map((overlay, i) => <button key={i} className={`native-lane-range overlay${selectedOverlayIndex === i ? " is-selected" : ""}`} style={{ left: `${percent(overlay.s)}%`, width: `${Math.max(.3, percent(overlay.e) - percent(overlay.s))}%` }} title={`${overlay.img} · 点击编辑`} onClick={() => selectOverlay(overlay, i)} />)}</div></div>
         </div>
       </section>
 
@@ -504,7 +530,7 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
           <small className="native-tool-hint">已保存的删除段可在上方时间轴点击移除。</small>
         </section>
         <section className="native-tool-card">
-          <div className="native-panel-heading"><div><strong>图片 / GIF 覆盖</strong><small>上传图片并设置显示帧范围</small></div><span>{overlays.length} 项</span></div>
+          <div className="native-panel-heading"><div><strong>图片 / GIF 覆盖</strong><small>{selectedOverlayIndex >= 0 ? "正在编辑已有覆盖" : "上传图片并设置显示帧范围"}</small></div><span>{overlays.length} 项</span></div>
           <div className="native-tool-controls">
             <input type="file" accept="image/png,image/jpeg,image/bmp,image/webp,image/gif" onChange={(event) => setOverlayFile(event.target.files?.[0] ?? null)} />
             <button className="native-quiet-button" onClick={() => void uploadOverlay()} disabled={!overlayFile || busy}>上传</button>
@@ -515,9 +541,9 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
             <button className="native-quiet-button" onClick={() => setOverlayFrameFromPreview("start")} disabled={!stem || !totalFrames}>取当前画面</button>
             <label>结束帧<input type="number" min="0" max={Math.max(0, totalFrames - 1)} value={overlayEnd} onChange={(event) => setOverlayEnd(event.target.value)} /></label>
             <button className="native-quiet-button" onClick={() => setOverlayFrameFromPreview("end")} disabled={!stem || !totalFrames}>取当前画面</button>
-            <button className="native-save-button" onClick={() => void addOverlay()} disabled={busy || (!overlayName && !overlayFile)}>添加覆盖</button>
+            <button className="native-save-button" onClick={() => void addOverlay()} disabled={busy || (!overlayName && !overlayFile)}>{selectedOverlayIndex >= 0 ? "保存修改" : "添加覆盖"}</button>\n            {selectedOverlayIndex >= 0 && <button className="native-quiet-button" onClick={() => deleteOverlay(selectedOverlayIndex)} disabled={busy}>删除覆盖</button>}\n            {selectedOverlayIndex >= 0 && <button className="native-quiet-button" onClick={cancelOverlayEdit} disabled={busy}>取消编辑</button>}
           </div>
-          <small className="native-tool-hint">GIF 覆盖时长沿用原有处理规则；时间轴点击覆盖段可删除。</small>
+          <small className="native-tool-hint">在时间轴点击已有覆盖段可重新编辑起止帧、更换图片或删除；GIF 覆盖时长沿用原有处理规则。</small>
         </section>
       </div>
     </div>
