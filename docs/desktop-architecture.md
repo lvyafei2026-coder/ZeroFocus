@@ -185,3 +185,11 @@ Electron 基础启动已由用户在 Windows 本机验证通过；新增 React r
 - 主工作台、左侧导航、首页状态和页脚字号统一增加 5px。
 - 视频拼接、GIF 制作、录音转写及旧版剪辑 iframe 在桌面模式加载后注入桌面专用字体样式，常用文本、表单、按钮及标题字号增加 5px；普通浏览器模式不受影响。
 - 本轮为代码修改，尚待 Windows 本机验证不同工具页的字号和自动字幕日志显示。
+
+
+### Electron renderer 本地 API 跨域预检修复
+
+- React renderer 通过动态端口访问 `http://127.0.0.1:<port>`；Electron 加载本地构建文件时页面来源为 `file://`。
+- renderer 的 JSON `POST` 请求会先触发浏览器 CORS `OPTIONS` 预检。Python `BaseHTTPRequestHandler` 原先只处理 GET/POST，未实现 OPTIONS，导致请求在到达 `/api/gensrt` 等业务路由前被浏览器拦截，并在界面显示 `Failed to fetch`。
+- 为本地 API 增加 OPTIONS 预检响应，明确允许 GET/POST/OPTIONS、Content-Type 请求头及 localhost 私有网络访问；实际业务请求仍由原有 GET/POST 路由处理。
+- 本次修改针对请求传输层，不改变字幕识别、任务调度或媒体处理逻辑。需要在 Windows 本机重启桌面端后验证自动字幕识别及其他 JSON POST 操作。
