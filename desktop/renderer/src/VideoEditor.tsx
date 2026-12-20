@@ -95,7 +95,7 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
       } catch { /* keep the last task status while the service reconnects */ }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [base]);
+  }, [base, stem, load]);
 
   const project = useMemo(() => data?.projects.find((item) => item.stem === stem), [data, stem]);
   const fps = data?.info?.fps || 30;
