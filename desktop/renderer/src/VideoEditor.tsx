@@ -167,8 +167,8 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
     setClicks(next); void persist("clicks", next);
     setZoomMode(false);
   };
-  const uploadOverlay = async () => {
-    if (!overlayFile) return;
+  const uploadOverlay = async (): Promise<{ name: string; duration: number } | null> => {
+    if (!overlayFile) return null;
     setBusy(true); setMessage("正在上传覆盖图片…");
     try {
       const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -186,9 +186,12 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
       const end = result.duration && /\.gif$/i.test(result.name)
         ? start + Math.max(1, Math.round(result.duration * fps)) - 1 : Number(overlayEnd);
       setOverlayEnd(String(end));
-      setMessage("覆盖图片已上传，设置起止帧后添加到时间轴");
-    } catch (error) { setMessage(error instanceof Error ? error.message : "上传图片失败"); }
-    finally { setBusy(false); }
+      setMessage("覆盖图片已上传");
+      return { name: result.name, duration: result.duration || 0 };
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "上传图片失败");
+      return null;
+    } finally { setBusy(false); }
   };
   const setOverlayFrameFromPreview = (target: "start" | "end") => {
     const video = document.querySelector<HTMLVideoElement>("#native-editor-video");
@@ -208,16 +211,28 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
     }
   };
 
-  const addOverlay = () => {
-    const s = Number(overlayStart), e = Number(overlayEnd);
-    if (!overlayName || !Number.isInteger(s) || !Number.isInteger(e) || s < 0 || e < s || (totalFrames && e >= totalFrames)) {
-      setMessage("请先上传图片，并填写有效的起止帧"); return;
+  const addOverlay = async () => {
+    let name = overlayName;
+    let duration = overlayDuration;
+    if (!name && overlayFile) {
+      const uploaded = await uploadOverlay();
+      if (!uploaded) return;
+      name = uploaded.name;
+      duration = uploaded.duration;
     }
-    const item: Overlay = { s, e, img: overlayName };
-    if (/\.gif$/i.test(overlayName) && overlayDuration) item.dur = overlayDuration;
+    const s = Number(overlayStart);
+    const e = duration && /\.gif$/i.test(name)
+      ? s + Math.max(1, Math.round(duration * fps)) - 1
+      : Number(overlayEnd);
+    if (!name || !Number.isInteger(s) || !Number.isInteger(e) || s < 0 || e < s || (totalFrames && e >= totalFrames)) {
+      setMessage("请先选择图片，并填写有效的起止帧"); return;
+    }
+    const item: Overlay = { s, e, img: name };
+    if (/\.gif$/i.test(name) && duration) item.dur = duration;
     const next = [...overlays, item].sort((a, b) => a.s - b.s);
     setOverlays(next); void persist("overlays", next);
     setOverlayName(""); setOverlayPreview(""); setOverlayFile(null); setOverlayDuration(0);
+    setMessage("图片覆盖已添加到时间轴");
   };
 
   const uploadAudioBlob = async (blob: Blob, name: string) => {
