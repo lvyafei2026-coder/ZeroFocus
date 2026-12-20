@@ -15,7 +15,7 @@ const sections = [
   { id: "home", label: "工作台", icon: "home", description: "项目与创作工具" },
   { id: "editor", label: "视频剪辑", icon: "film", description: "字幕、画面与时间轴编辑" },
   { id: "concat", label: "视频拼接", icon: "layers", description: "多个视频快速合并" },
-  { id: "gif", label: "GIF 制作", icon: "image", description: "视频片段转为 GIF 动图" },
+  { id: "gif", label: "GIF 制作", icon: "image", description: "多张图片制作 GIF 动图" },
   { id: "audio", label: "录音转写", icon: "audio", description: "语音识别与文字整理" },
 ];
 
