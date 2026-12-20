@@ -258,3 +258,25 @@ h1 { margin: 0; color: #f0f2f8; font-size: 27px; line-height: 1.4; letter-spacin
 .native-record-button.is-recording { color:#fff; background:#b83d48; border-color:#ed7881; }
 
 .native-task-status pre.native-task-log { min-height: 54px; max-height: 180px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.65; }
+
+
+/* Increase typography across the desktop home and shared navigation by 5px. */
+.app-shell .brand-name,
+.app-shell .nav-item,
+.app-shell .nav-label,
+.app-shell .state-title,
+.app-shell .state-subtitle,
+.app-shell .sidebar-version,
+.app-shell .breadcrumb,
+.app-shell .header-status,
+.app-shell .intro-copy p,
+.app-shell .panel-heading h2,
+.app-shell .start-text strong,
+.app-shell .start-text small,
+.app-shell .workspace-status-card strong,
+.app-shell .workspace-status-card small,
+.app-shell .side-info-row,
+.app-shell .side-tip p,
+.app-shell .workspace-footer {
+  font-size: calc(1em + 5px);
+}
