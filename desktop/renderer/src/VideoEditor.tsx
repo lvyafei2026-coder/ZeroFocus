@@ -256,6 +256,18 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
     catch (error) { setMessage(error instanceof Error ? error.message : "上传音频失败"); }
     finally { setBusy(false); }
   };
+
+  const deleteAudio = async (audio: AudioClip) => {
+    if (!window.confirm(`确定删除音频素材「${audio.name}」吗？如果有项目正在使用它，将自动切回视频原声。`)) return;
+    setBusy(true);
+    try {
+      await post("/api/audio/delete", { name: audio.name });
+      await load(stem);
+      setMessage(`已删除音频素材：${audio.name}`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "删除音频失败");
+    } finally { setBusy(false); }
+  };
   useEffect(() => () => {
     if (recorderRef.current?.state === "recording") recorderRef.current.stop();
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -344,6 +356,25 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
         <div className={task.running ? "native-task-status is-running" : task.error ? "native-task-status is-error" : "native-task-status"}>
           <div><span className="state-dot" />{task.running ? (task.phase || "正在处理…") : task.error ? `处理失败：${task.error}` : task.done ? "最近任务已完成" : "处理服务就绪"}</div>
           <pre className="native-task-log">{task.log || (task.running ? "正在等待处理进程输出…" : "尚未收到后端日志。请确认任务已启动；如果持续没有输出，请检查本地服务连接。")}</pre>
+        </div>
+      </section>
+
+      <section className="native-audio-library">
+        <div className="native-panel-heading">
+          <div><strong>音频素材库</strong><small>录音和上传的旁白素材 · {(data?.audios ?? []).length} 个文件</small></div>
+        </div>
+        <div className="native-audio-library-list">
+          {(data?.audios ?? []).length ? (data?.audios ?? []).map((audio) => (
+            <div className="native-audio-library-item" key={audio.name}>
+              <div className="native-audio-library-meta">
+                <strong title={audio.name}>{audio.name}</strong>
+                <small>{audio.dur ? `${audio.dur.toFixed(1)} 秒` : "时长未知"} · {audio.size < 1024 * 1024 ? `${Math.max(1, Math.round(audio.size / 1024))} KB` : `${(audio.size / 1024 / 1024).toFixed(1)} MB`}</small>
+              </div>
+              <audio controls preload="none" src={`${base}/api/audio/file?name=${encodeURIComponent(audio.name)}`} />
+              <button className="native-delete-cue" title="删除音频素材" aria-label={`删除音频素材 ${audio.name}`}
+                onClick={() => void deleteAudio(audio)} disabled={busy || task.running || recording}>×</button>
+            </div>
+          )) : <div className="native-audio-library-empty">还没有音频素材。可以录制旁白或上传本地音频。</div>}
         </div>
       </section>
 
