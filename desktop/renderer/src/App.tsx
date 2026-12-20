@@ -118,30 +118,17 @@ export default function App() {
             </div>
           </div>
         ) : (
-          <div className="tool-workspace">
-            <div className="tool-topline">
-              <div><div className="eyebrow">CREATIVE TOOL</div><h1>{current.label}</h1><p>{current.description}</p></div>
-              <button className="primary-button" onClick={openLegacy}>在旧版中打开 <span>↗</span></button>
-            </div>
-            <div className="editor-layout">
-              <section className="editor-center">
-                <div className="canvas-toolbar"><span className="canvas-title">工作画布</span><span className="canvas-mode">预览区域</span></div>
-                <div className="canvas-empty">
-                  <div className="empty-glyph"><NavIcon name={current.icon} size={27} /></div>
-                  <h2>工作区正在迁移</h2>
-                  <p>这项工具的原有处理能力仍然可用。新界面迁移完成后，可以直接在这里导入素材、预览和编辑。</p>
-                  <button className="primary-button" onClick={openLegacy}>打开完整工具 <span>↗</span></button>
-                </div>
-                <div className="timeline-placeholder"><div className="timeline-label">时间轴 / 任务区域</div><div className="timeline-track"><span /></div></div>
-              </section>
-              <aside className="inspector">
-                <div className="inspector-heading">检查器 <span>PROPERTIES</span></div>
-                <div className="inspector-section"><div className="inspector-label">当前工具</div><div className="inspector-tool"><span className="inspector-icon"><NavIcon name={current.icon} /></span><div><strong>{current.label}</strong><small>{current.description}</small></div></div></div>
-                <div className="inspector-section"><div className="inspector-label">处理状态</div><div className="inspector-state"><span className="large-status-dot" />等待导入素材</div></div>
-                <div className="inspector-section"><div className="inspector-label">本地服务</div><div className="inspector-state"><span className="large-status-dot" />已连接</div></div>
-                <div className="inspector-footnote">工具界面正在逐步迁移，现有功能不会因此停用。</div>
-              </aside>
-            </div>
+          <div className="tool-workspace tool-workspace-live">
+            {desktopInfo ? (
+              <iframe
+                key={active}
+                className="legacy-tool-frame"
+                title={current.label}
+                src={`http://127.0.0.1:${desktopInfo.servicePort}${({ editor: "/", concat: "/concat", gif: "/gif", audio: "/record" } as Record<string, string>)[active] || "/"}`}
+              />
+            ) : (
+              <div className="tool-frame-loading">正在连接本地工作服务…</div>
+            )}
           </div>
         )}
         <footer className="workspace-footer"><span>ZeroFocus</span><span>本地运行 · 数据保存在此设备</span></footer>
