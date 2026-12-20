@@ -209,16 +209,40 @@ app.on("second-instance", () => {
   }
 });
 
+function isTrustedMediaRequest(webContents, origin, details) {
+  if (!mainWindow || webContents !== mainWindow.webContents || details?.isMainFrame === false) {
+    return false;
+  }
+
+  const mediaTypes = details?.mediaTypes;
+  if (Array.isArray(mediaTypes) && mediaTypes.length > 0 && !mediaTypes.includes("audio")) {
+    return false;
+  }
+
+  const requestedUrl = String(origin || "");
+  if (requestedUrl.startsWith("file://")) return true;
+
+  const rendererUrl = process.env.ZEROFOCUS_RENDERER_URL;
+  if (!rendererUrl) return false;
+
+  try {
+    return new URL(requestedUrl).origin === new URL(rendererUrl).origin;
+  } catch {
+    return false;
+  }
+}
+
 app.whenReady().then(async () => {
   if (!hasSingleInstanceLock) return;
   // Remove Electron default File / Edit / View / Window menu from desktop windows.
-  // Allow microphone capture only from the packaged local renderer.
+  // Allow audio capture only from the main renderer (packaged file:// or the exact
+  // configured Vite development origin); never grant media access to other windows.
   session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
-    const origin = details?.requestingUrl || webContents.getURL();
-    callback(permission === "media" && origin.startsWith("file://"));
+    const origin = details?.requestingUrl || details?.securityOrigin || webContents.getURL();
+    callback(permission === "media" && isTrustedMediaRequest(webContents, origin, details));
   });
-  session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
-    return permission === "media" && String(requestingOrigin || "").startsWith("file://");
+  session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => {
+    return permission === "media" && isTrustedMediaRequest(webContents, requestingOrigin, details);
   });
 
   Menu.setApplicationMenu(null);
