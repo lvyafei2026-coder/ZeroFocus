@@ -291,3 +291,5 @@ h1 { margin: 0; color: #f0f2f8; font-size: 27px; line-height: 1.4; letter-spacin
 .native-zoom-settings .native-tool-controls { flex-wrap: wrap; align-items: end; }
 .native-zoom-settings .native-tool-controls label { min-width: 130px; flex: 1 1 130px; }
 .native-zoom-settings .native-tool-controls button { align-self: end; }
+
+.native-lane-range.overlay.is-selected { background:#f2b84b; box-shadow:0 0 0 2px #f2b84b55; }
