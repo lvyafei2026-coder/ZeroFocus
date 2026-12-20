@@ -103,7 +103,9 @@ Electron 基础启动已由用户在 Windows 本机验证通过；新增 React r
 - Windows 退出时仅对本次启动的 Python PID 执行进程树清理；不会通过端口号查杀进程。
 - `package-lock.json` 尚未重新生成。当前环境无法访问 npm registry/GitHub 网络；在本地执行一次 `npm install` 后应提交更新后的锁文件，再使用 `npm run desktop:dev` 验证。
 - Electron 基础壳已在用户 Windows 环境成功启动；此前 localhost 页面验证通过。
-- 本轮新增 React + Vite renderer：主工作台导航、工具卡片、本地服务状态、旧版工作台入口。
+- React + Vite renderer 已增加主工作台导航、工具卡片、本地服务状态和旧版工作台入口。
+- 根据 Windows 桌面体验反馈，移除 renderer 内重复的网页式顶部工具栏；保留 Electron 自带原生窗口标题栏。
+- 左侧导航调整为 Windows Fluent 风格：Segoe UI 字体、分组导航、简洁图标、悬停/选中状态和底部服务状态区。
 - Electron 开发模式通过 `ZEROFOCUS_RENDERER_URL` 加载 Vite；未设置时加载 `desktop/renderer-dist/index.html`。
 - 原版操作台由独立窗口打开，功能迁移期间继续可用。
 - React renderer 尚待本机验证；依赖锁文件需在新增 Vite 依赖后重新执行 `npm install` 更新。
