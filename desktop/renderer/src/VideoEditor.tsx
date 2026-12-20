@@ -53,6 +53,7 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const taskWasRunningRef = useRef(false);
 
   const load = useCallback(async (selected?: string) => {
     setBusy(true);
@@ -86,6 +87,8 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
         if (response.ok) {
           const next = await response.json() as TaskState;
           setTask(next);
+          if (taskWasRunningRef.current && !next.running) void load(stem);
+          taskWasRunningRef.current = next.running;
           if (!next.running && next.done) setMessage(next.phase || "处理完成");
           if (!next.running && next.error) setMessage(next.error);
         }
