@@ -5,6 +5,7 @@ import { useRef } from "react";
 type Project = { stem: string; hasOriginal: boolean; hasBase: boolean; hasSrt: boolean; hasFinal: boolean; writing: boolean };
 type Cue = { s: number; e: number; t: string };
 type ZoomPoint = { f: number; x: number; y: number };
+type ZoomSettings = { scale: number; zoomIn: number; hold: number; zoomOut: number };
 type FrameRange = { s: number; e: number };
 type Overlay = { s: number; e: number; img: string; dur?: number };
 type EditorState = {
@@ -13,6 +14,7 @@ type EditorState = {
   info: { fps: number; frames: number; duration: number; width: number; height: number } | null;
   subtitles: Cue[];
   clicks: ZoomPoint[];
+  zoomSettings: ZoomSettings;
   cuts: FrameRange[];
   overlays: Overlay[];
   hasSrt: boolean;
@@ -33,6 +35,7 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
   const [stem, setStem] = useState("");
   const [cues, setCues] = useState<Cue[]>([]);
   const [clicks, setClicks] = useState<ZoomPoint[]>([]);
+  const [zoomSettings, setZoomSettings] = useState<ZoomSettings>({ scale: 1.75, zoomIn: 14, hold: 30, zoomOut: 20 });
   const [cuts, setCuts] = useState<FrameRange[]>([]);
   const [overlays, setOverlays] = useState<Overlay[]>([]);
   const [busy, setBusy] = useState(false);
@@ -67,6 +70,7 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
       setStem(next.stem ?? "");
       setCues(next.subtitles ?? []);
       setClicks(next.clicks ?? []);
+      setZoomSettings(next.zoomSettings ?? { scale: 1.75, zoomIn: 14, hold: 30, zoomOut: 20 });
       setCuts(next.cuts ?? []);
       setOverlays(next.overlays ?? []);
       setAudioChoice(next.audioChoice ?? "");
@@ -319,6 +323,16 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
       setMessage(error instanceof Error ? error.message : "选择音频失败");
     } finally { setBusy(false); }
   };
+  const saveZoomSettings = async (next: ZoomSettings) => {
+    setBusy(true);
+    try {
+      const result = await post("/api/zoom-settings", { settings: next });
+      setZoomSettings(result.settings);
+      setMessage("缩放参数已保存，后续渲染将使用新设置");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "缩放参数保存失败");
+    } finally { setBusy(false); }
+  };
   const saveBeforeTask = async () => {
     if (!stem) throw new Error("请先选择视频项目");
     await post("/api/subtitles", { stem, subtitles: cues, fps });
@@ -465,6 +479,18 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
           <div className="native-lane"><label>字幕</label><div className="native-lane-track">{cues.map((cue, i) => <button key={i} className="native-lane-range subtitle" style={{ left: `${percent(cue.s)}%`, width: `${Math.max(.3, percent(cue.e) - percent(cue.s))}%` }} title={cue.t || `字幕 ${i + 1}`} onClick={() => seekToCue(cue)} />)}</div></div>
           <div className="native-lane"><label>图片覆盖</label><div className="native-lane-track">{overlays.map((overlay, i) => <button key={i} className="native-lane-range overlay" style={{ left: `${percent(overlay.s)}%`, width: `${Math.max(.3, percent(overlay.e) - percent(overlay.s))}%` }} title={`${overlay.img} · 点击删除`} onClick={() => { const next = overlays.filter((_, index) => index !== i); setOverlays(next); void persist("overlays", next); }} />)}</div></div>
         </div>
+      </section>
+
+      <section className="native-tool-card native-zoom-settings">
+        <div className="native-panel-heading"><div><strong>缩放设置</strong><small>控制每个缩放点的镜头推近、停留和拉远效果</small></div><span>{zoomSettings.scale.toFixed(2)}×</span></div>
+        <div className="native-tool-controls">
+          <label>缩放倍率<input type="number" min="1" max="3" step="0.05" value={zoomSettings.scale} onChange={(event) => setZoomSettings((current) => ({ ...current, scale: Number(event.target.value) }))} /></label>
+          <label>推近时长（帧）<input type="number" min="1" max="300" value={zoomSettings.zoomIn} onChange={(event) => setZoomSettings((current) => ({ ...current, zoomIn: Number(event.target.value) }))} /></label>
+          <label>停留时长（帧）<input type="number" min="1" max="300" value={zoomSettings.hold} onChange={(event) => setZoomSettings((current) => ({ ...current, hold: Number(event.target.value) }))} /></label>
+          <label>拉远时长（帧）<input type="number" min="1" max="300" value={zoomSettings.zoomOut} onChange={(event) => setZoomSettings((current) => ({ ...current, zoomOut: Number(event.target.value) }))} /></label>
+          <button className="native-save-button" onClick={() => void saveZoomSettings(zoomSettings)} disabled={busy || !stem || zoomSettings.scale < 1 || zoomSettings.scale > 3 || [zoomSettings.zoomIn, zoomSettings.hold, zoomSettings.zoomOut].some((value) => !Number.isInteger(value) || value < 1 || value > 300)}>保存缩放设置</button>
+        </div>
+        <small className="native-tool-hint">时长按当前视频帧率计算；例如 30 fps 下，30 帧约为 1 秒。设置保存在本机 config.json。</small>
       </section>
 
       <div className="native-editor-tools">
