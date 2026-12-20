@@ -259,3 +259,11 @@ Electron 基础启动已由用户在 Windows 本机验证通过；新增 React r
 - Electron 主进程仅向打包后的本地 `file://` renderer 授予 media 权限，以支持麦克风录音；其他权限仍不放行。录音仍受系统麦克风隐私设置和设备状态约束。
 - `desktop/renderer/src/App.tsx` 已将 GIF、录音入口切换到 React 组件，不再使用旧 HTML iframe；浏览器旧版 `/gif` 和 `/record` 页面及 Python 处理逻辑保持不变。
 - 本次尚未在 Windows 本机验证麦克风授权、录音保存、拖拽/剪贴板上传和 GIF 实际生成；需在桌面端进行回归。
+
+### Electron 开发模式麦克风权限修复
+
+- 录音页面的 `getUserMedia({ audio: true })` 通过 Chromium media 权限检查；此前主进程只允许 `file://` 来源，打包后的 renderer 可用，但开发模式下通过 `ZEROFOCUS_RENDERER_URL` 加载的 Vite `http://localhost` 来源会被拒绝。
+- 主进程现在只对主窗口 renderer 授予音频采集权限：打包模式允许本地 `file://`，开发模式只允许与 `ZEROFOCUS_RENDERER_URL` 完全同源的页面。
+- 权限请求和权限检查使用同一白名单规则，并拒绝其他窗口、子框架及非音频媒体请求；不放宽到任意 localhost 或外部网站。
+- Windows 系统麦克风隐私权限、设备禁用或被独占等系统层问题仍需用户在系统设置中处理；本次修复解决的是 Electron 开发模式来源未被授权的问题。
+- 重启 Electron 后验证录音。如果仍失败，需查看 `getUserMedia` 的具体异常名称，并检查 Windows“麦克风隐私设置”是否允许桌面应用访问麦克风。
