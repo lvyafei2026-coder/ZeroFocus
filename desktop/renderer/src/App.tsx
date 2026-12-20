@@ -124,7 +124,7 @@ export default function App() {
                 key={active}
                 className="legacy-tool-frame"
                 title={current.label}
-                src={`http://127.0.0.1:${desktopInfo.servicePort}${({ editor: "/", concat: "/concat", gif: "/gif", audio: "/record" } as Record<string, string>)[active] || "/"}`}
+                src={`http://127.0.0.1:${desktopInfo.servicePort}${({ editor: "/?desktop=1", concat: "/concat?desktop=1", gif: "/gif?desktop=1", audio: "/record?desktop=1" } as Record<string, string>)[active] || "/?desktop=1"}`}
               />
             ) : (
               <div className="tool-frame-loading">正在连接本地工作服务…</div>
