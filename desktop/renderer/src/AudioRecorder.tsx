@@ -24,8 +24,9 @@ export default function AudioRecorder({ servicePort }: { servicePort: number }) 
   const cancelRef = useRef(false);
   const recordingRef = useRef(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const mountedRef = useRef(true);
 
-  const updateStatus = (message: string, kind: "normal" | "success" | "error" = "normal") => { setStatus(message); setStatusKind(kind); };
+  const updateStatus = (message: string, kind: "normal" | "success" | "error" = "normal") => { if (mountedRef.current) { setStatus(message); setStatusKind(kind); } };
   const load = useCallback(async () => {
     try {
       const response = await fetch(`${base}/api/audio/list`);
@@ -34,7 +35,7 @@ export default function AudioRecorder({ servicePort }: { servicePort: number }) 
       setClips((data.clips || []) as AudioClip[]);
     } catch (error) { updateStatus(error instanceof Error ? error.message : "读取音频库失败", "error"); }
   }, [base]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {\n    mountedRef.current = true;\n    void load();\n    return () => {\n      mountedRef.current = false;\n      cancelRef.current = true;\n      recordingRef.current = false;\n      if (timerRef.current !== null) window.clearInterval(timerRef.current);\n      if (animationRef.current !== null) cancelAnimationFrame(animationRef.current);\n      streamRef.current?.getTracks().forEach((track) => track.stop());\n      void audioContextRef.current?.close().catch(() => undefined);\n      const recorder = recorderRef.current;\n      if (recorder && recorder.state !== "inactive") { try { recorder.stop(); } catch { /* already stopped */ } }\n    };\n  }, [load]);
 
   const releaseCapture = async () => {
     recordingRef.current = false;
