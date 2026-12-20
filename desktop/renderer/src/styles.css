@@ -134,3 +134,28 @@ h1 { margin: 0; color: #f0f2f8; font-size: 27px; line-height: 1.4; letter-spacin
   .home-columns { grid-template-columns: minmax(0,1fr) 260px; }
   .editor-layout { grid-template-columns: minmax(0,1fr) 220px; }
 }
+
+
+/* The desktop shell now hosts the real existing tool pages instead of fake editor placeholders. */
+.tool-workspace-live {
+  display: flex;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.legacy-tool-frame {
+  display: block;
+  width: 100%;
+  height: calc(100vh - 94px);
+  min-height: 680px;
+  border: 0;
+  background: #0f1116;
+}
+.tool-frame-loading {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 420px;
+  color: var(--muted);
+  font-size: 12px;
+}
