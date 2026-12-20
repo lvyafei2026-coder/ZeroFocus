@@ -6,8 +6,7 @@
   "scripts": {
     "studio": "remotion studio",
     "render": "remotion render src/index.ts AutoZoom out/demo.mp4",
-    "desktop:dev": "electron .",
-    "desktop:install": "npm install"
+    "desktop:dev": "electron ."
   },
   "dependencies": {
     "@remotion/cli": "4.0.290",
@@ -16,7 +15,7 @@
     "react-dom": "19.0.0"
   },
   "devDependencies": {
-    "electron": "35.1.5",
+    "electron": "45.8.2",
     "@types/react": "19.0.0",
     "typescript": "5.8.2"
   }
