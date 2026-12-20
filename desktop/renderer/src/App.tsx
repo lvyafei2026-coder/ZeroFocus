@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import VideoEditor from "./VideoEditor";
 
 type DesktopInfo = {
   version: string;
@@ -119,12 +120,14 @@ export default function App() {
           </div>
         ) : (
           <div className="tool-workspace tool-workspace-live">
-            {desktopInfo ? (
+            {desktopInfo ? active === "editor" ? (
+              <VideoEditor servicePort={desktopInfo.servicePort} />
+            ) : (
               <iframe
                 key={active}
                 className="legacy-tool-frame"
                 title={current.label}
-                src={`http://127.0.0.1:${desktopInfo.servicePort}${({ editor: "/?desktop=1", concat: "/concat?desktop=1", gif: "/gif?desktop=1", audio: "/record?desktop=1" } as Record<string, string>)[active] || "/?desktop=1"}`}
+                src={`http://127.0.0.1:${desktopInfo.servicePort}${({ concat: "/concat?desktop=1", gif: "/gif?desktop=1", audio: "/record?desktop=1" } as Record<string, string>)[active] || "/?desktop=1"}`}
               />
             ) : (
               <div className="tool-frame-loading">正在连接本地工作服务…</div>
