@@ -487,7 +487,7 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
             <button className="native-quiet-button" onClick={() => setOverlayFrameFromPreview("start")} disabled={!stem || !totalFrames}>取当前画面</button>
             <label>结束帧<input type="number" min="0" max={Math.max(0, totalFrames - 1)} value={overlayEnd} onChange={(event) => setOverlayEnd(event.target.value)} /></label>
             <button className="native-quiet-button" onClick={() => setOverlayFrameFromPreview("end")} disabled={!stem || !totalFrames}>取当前画面</button>
-            <button className="native-save-button" onClick={addOverlay} disabled={busy || !overlayName}>添加覆盖</button>
+            <button className="native-save-button" onClick={() => void addOverlay()} disabled={busy || (!overlayName && !overlayFile)}>添加覆盖</button>
           </div>
           <small className="native-tool-hint">GIF 覆盖时长沿用原有处理规则；时间轴点击覆盖段可删除。</small>
         </section>
