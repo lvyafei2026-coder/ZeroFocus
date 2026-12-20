@@ -538,7 +538,7 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
         <section className="native-tool-card">
           <div className="native-panel-heading"><div><strong>图片 / GIF 覆盖</strong><small>{selectedOverlayIndex >= 0 ? "正在编辑已有覆盖" : "上传图片并设置显示帧范围"}</small></div><span>{overlays.length} 项</span></div>
           <div className="native-tool-controls">
-            <input type="file" accept="image/png,image/jpeg,image/bmp,image/webp,image/gif" onChange={(event) => setOverlayFile(event.target.files?.[0] ?? null)} />
+            <input type="file" accept="image/png,image/jpeg,image/bmp,image/webp,image/gif" onChange={(event) => { setOverlayFile(event.target.files?.[0] ?? null); setOverlayName(""); setOverlayPreview(""); setOverlayDuration(0); }} />
             <button className="native-quiet-button" onClick={() => void uploadOverlay()} disabled={!overlayFile || busy}>上传</button>
           </div>
           {overlayPreview && <img className="native-overlay-preview" src={overlayPreview} alt="待添加的覆盖图片预览" />}
