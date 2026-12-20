@@ -445,7 +445,8 @@ def job_render(stem):
 def job_gensrt(stem):
     """对新视频的原片重新识别字幕（会覆盖已有字幕稿）"""
     try:
-        task_reset()
+        task_phase("正在准备字幕识别…")
+        task_log(f"开始识别字幕：{stem}")
         proj = next((p for p in discover_projects() if p["stem"] == stem), None)
         if not proj:
             raise RuntimeError("项目不存在")
@@ -454,6 +455,7 @@ def job_gensrt(stem):
             proj["original"] if proj["hasOriginal"] else proj["base"])
         if not os.path.exists(src):
             raise RuntimeError("缺原片/音频，无法识别字幕")
+        task_log("识别音源：" + os.path.basename(src))
         if proj["hasSrt"]:
             task_log("已有字幕稿，识别结果会覆盖它")
         proj["hasSrt"] = False
@@ -2356,6 +2358,8 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/gensrt":
             if task["running"]: return self._json({"ok": False, "err": "有任务在跑"})
+            task_reset()
+            task_log("自动字幕识别请求已接收，正在启动识别流程…")
             threading.Thread(target=job_gensrt, args=(b.get("stem"),), daemon=True).start()
             return self._json({"ok": True})
 
