@@ -1,32 +1,43 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-type Project = {
-  stem: string;
-  hasOriginal: boolean;
-  hasBase: boolean;
-  hasSrt: boolean;
-  hasFinal: boolean;
-  writing: boolean;
-};
+type Project = { stem: string; hasOriginal: boolean; hasBase: boolean; hasSrt: boolean; hasFinal: boolean; writing: boolean };
 type Cue = { s: number; e: number; t: string };
+type ZoomPoint = { f: number; x: number; y: number };
+type FrameRange = { s: number; e: number };
+type Overlay = { s: number; e: number; img: string; dur?: number };
 type EditorState = {
   projects: Project[];
   stem: string | null;
   info: { fps: number; frames: number; duration: number; width: number; height: number } | null;
   subtitles: Cue[];
+  clicks: ZoomPoint[];
+  cuts: FrameRange[];
+  overlays: Overlay[];
   hasSrt: boolean;
   hasFinal: boolean;
   writing: boolean;
   ffmpegOK: boolean;
 };
+type UploadResult = { ok: boolean; err?: string; name: string; url: string; duration?: number };
 
 export default function VideoEditor({ servicePort }: { servicePort: number }) {
   const base = `http://127.0.0.1:${servicePort}`;
   const [data, setData] = useState<EditorState | null>(null);
   const [stem, setStem] = useState("");
   const [cues, setCues] = useState<Cue[]>([]);
+  const [clicks, setClicks] = useState<ZoomPoint[]>([]);
+  const [cuts, setCuts] = useState<FrameRange[]>([]);
+  const [overlays, setOverlays] = useState<Overlay[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("正在读取本地项目…");
+  const [zoomMode, setZoomMode] = useState(false);
+  const [cutStart, setCutStart] = useState("0");
+  const [cutEnd, setCutEnd] = useState("30");
+  const [overlayStart, setOverlayStart] = useState("0");
+  const [overlayEnd, setOverlayEnd] = useState("90");
+  const [overlayFile, setOverlayFile] = useState<File | null>(null);
+  const [overlayName, setOverlayName] = useState("");
+  const [overlayPreview, setOverlayPreview] = useState("");
 
   const load = useCallback(async (selected?: string) => {
     setBusy(true);
@@ -39,6 +50,9 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
       setData(next);
       setStem(next.stem ?? "");
       setCues(next.subtitles ?? []);
+      setClicks(next.clicks ?? []);
+      setCuts(next.cuts ?? []);
+      setOverlays(next.overlays ?? []);
       setMessage(next.stem ? "项目已加载" : "还没有可剪辑的视频项目");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "无法连接本地处理服务");
@@ -51,43 +65,106 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
 
   const project = useMemo(() => data?.projects.find((item) => item.stem === stem), [data, stem]);
   const fps = data?.info?.fps || 30;
+  const totalFrames = data?.info?.frames || 0;
   const videoUrl = stem ? `${base}/api/video?stem=${encodeURIComponent(stem)}` : "";
+  const frameTime = (frame: number) => (frame / fps).toFixed(2) + "s";
 
-  const updateCue = (index: number, patch: Partial<Cue>) => {
-    setCues((current) => current.map((cue, i) => i === index ? { ...cue, ...patch } : cue));
+  const post = async (path: string, body: unknown) => {
+    const response = await fetch(`${base}${path}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    const result = await response.json();
+    if (!response.ok || !result.ok) throw new Error(result.err || `保存失败（HTTP ${response.status}）`);
+    return result;
   };
-  const seekToCue = (cue: Cue) => {
-    const video = document.querySelector<HTMLVideoElement>("#native-editor-video");
-    if (video) {
-      video.currentTime = Math.max(0, cue.s / fps);
-      video.pause();
-    }
-  };
-  const save = async () => {
+  const persist = async (kind: "clicks" | "cuts" | "overlays", value: ZoomPoint[] | FrameRange[] | Overlay[]) => {
     if (!stem) return;
     setBusy(true);
-    setMessage("正在保存字幕…");
     try {
-      const response = await fetch(`${base}/api/subtitles`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stem, fps, subtitles: cues }),
-      });
-      const result = await response.json();
-      if (!response.ok || !result.ok) throw new Error(result.err || "保存字幕失败");
+      await post(`/api/${kind}`, kind === "overlays" ? { stem, items: value } : { stem, [kind]: value });
+      setMessage(kind === "clicks" ? "缩放点已保存" : kind === "cuts" ? "删除片段已保存" : "图片覆盖已保存");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "保存失败");
+      void load(stem);
+    } finally { setBusy(false); }
+  };
+
+  const updateCue = (index: number, patch: Partial<Cue>) =>
+    setCues((current) => current.map((cue, i) => i === index ? { ...cue, ...patch } : cue));
+  const seekToFrame = (frame: number) => {
+    const video = document.querySelector<HTMLVideoElement>("#native-editor-video");
+    if (video) { video.currentTime = Math.max(0, frame / fps); video.pause(); }
+  };
+  const seekToCue = (cue: Cue) => seekToFrame(cue.s);
+  const save = async () => {
+    if (!stem) return;
+    setBusy(true); setMessage("正在保存字幕…");
+    try {
+      const result = await post("/api/subtitles", { stem, fps, subtitles: cues });
       setMessage(`字幕已保存 · ${result.count} 条`);
       setData((current) => current ? { ...current, hasSrt: true } : current);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "保存字幕失败");
-    } finally {
-      setBusy(false);
-    }
+    } catch (error) { setMessage(error instanceof Error ? error.message : "保存字幕失败"); }
+    finally { setBusy(false); }
   };
   const addCue = () => {
     const last = cues[cues.length - 1];
     const start = last ? last.e + 1 : 0;
     setCues((current) => [...current, { s: start, e: start + Math.round(fps), t: "" }]);
   };
+  const addCut = () => {
+    const s = Number(cutStart), e = Number(cutEnd);
+    if (!Number.isInteger(s) || !Number.isInteger(e) || s < 0 || e < s || (totalFrames && e >= totalFrames)) {
+      setMessage("删除片段的起止帧无效"); return;
+    }
+    const next = [...cuts, { s, e }].sort((a, b) => a.s - b.s);
+    setCuts(next); void persist("cuts", next);
+  };
+  const addZoomPoint = (event: React.MouseEvent<HTMLVideoElement>) => {
+    if (!zoomMode || !data?.info) return;
+    const video = event.currentTarget;
+    const rect = video.getBoundingClientRect();
+    const scale = Math.min(rect.width / video.videoWidth, rect.height / video.videoHeight);
+    const width = video.videoWidth * scale, height = video.videoHeight * scale;
+    const x = (event.clientX - rect.left - (rect.width - width) / 2) / scale;
+    const y = (event.clientY - rect.top - (rect.height - height) / 2) / scale;
+    if (x < 0 || y < 0 || x > video.videoWidth || y > video.videoHeight) return;
+    const point = { f: Math.round(video.currentTime * fps), x: Math.round(x), y: Math.round(y) };
+    const next = [...clicks, point].sort((a, b) => a.f - b.f);
+    setClicks(next); void persist("clicks", next);
+    setZoomMode(false);
+  };
+  const uploadOverlay = async () => {
+    if (!overlayFile) return;
+    setBusy(true); setMessage("正在上传覆盖图片…");
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("读取图片失败"));
+        reader.onerror = () => reject(new Error("读取图片失败"));
+        reader.readAsDataURL(overlayFile);
+      });
+      const result = await post("/api/upload-image", { data: dataUrl, name: overlayFile.name }) as UploadResult;
+      if (!result.ok) throw new Error(result.err || "上传失败");
+      setOverlayName(result.name);
+      setOverlayPreview(`${base}${result.url}&t=${Date.now()}`);
+      const start = Number(overlayStart);
+      const end = result.duration && /\.gif$/i.test(result.name)
+        ? start + Math.max(1, Math.round(result.duration * fps)) - 1 : Number(overlayEnd);
+      setOverlayEnd(String(end));
+      setMessage("覆盖图片已上传，设置起止帧后添加到时间轴");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "上传图片失败"); }
+    finally { setBusy(false); }
+  };
+  const addOverlay = () => {
+    const s = Number(overlayStart), e = Number(overlayEnd);
+    if (!overlayName || !Number.isInteger(s) || !Number.isInteger(e) || s < 0 || e < s || (totalFrames && e >= totalFrames)) {
+      setMessage("请先上传图片，并填写有效的起止帧"); return;
+    }
+    const next = [...overlays, { s, e, img: overlayName }].sort((a, b) => a.s - b.s);
+    setOverlays(next); void persist("overlays", next);
+    setOverlayName(""); setOverlayPreview(""); setOverlayFile(null);
+  };
+  const percent = (frame: number) => totalFrames ? Math.max(0, Math.min(100, frame / totalFrames * 100)) : 0;
 
   return (
     <div className="native-editor">
@@ -96,27 +173,24 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
           <label htmlFor="native-project">当前项目</label>
           <select id="native-project" value={stem} disabled={busy || !data?.projects.length}
             onChange={(event) => { setStem(event.target.value); void load(event.target.value); }}>
-            {(data?.projects ?? []).map((item) => (
-              <option key={item.stem} value={item.stem}>
-                {item.stem}{item.writing ? " · 录制中" : ""}{item.hasFinal ? " · 已出片" : ""}
-              </option>
-            ))}
+            {(data?.projects ?? []).map((item) => <option key={item.stem} value={item.stem}>{item.stem}{item.writing ? " · 录制中" : ""}{item.hasFinal ? " · 已出片" : ""}</option>)}
           </select>
           <button className="native-quiet-button" onClick={() => void load(stem)} disabled={busy}>刷新</button>
         </div>
-        <div className="native-project-meta">
-          {data?.info ? `${data.info.width} × ${data.info.height} · ${fps.toFixed(2)} fps · ${data.info.duration.toFixed(1)} 秒` : "等待选择视频项目"}
-        </div>
+        <div className="native-project-meta">{data?.info ? `${data.info.width} × ${data.info.height} · ${fps.toFixed(2)} fps · ${data.info.duration.toFixed(1)} 秒` : "等待选择视频项目"}</div>
       </div>
 
       <div className="native-editor-grid">
         <section className="native-preview-panel">
-          <div className="native-panel-heading"><strong>视频预览</strong><span>本地素材</span></div>
+          <div className="native-panel-heading"><strong>视频预览</strong><span>{zoomMode ? "点击画面添加缩放点" : "本地素材"}</span></div>
           {stem && project && (project.hasOriginal || project.hasBase) ? (
-            <video id="native-editor-video" className="native-video" src={videoUrl} controls preload="metadata" />
-          ) : (
-            <div className="native-video-empty"><span>▣</span><strong>暂无可预览的视频</strong><small>选择一个已有原片或底片的项目</small></div>
-          )}
+            <video id="native-editor-video" className={zoomMode ? "native-video zoom-target" : "native-video"} src={videoUrl} controls preload="metadata"
+              onClick={addZoomPoint} />
+          ) : <div className="native-video-empty"><span>▣</span><strong>暂无可预览的视频</strong><small>选择一个已有原片或底片的项目</small></div>}
+          <div className="native-preview-actions">
+            <button className={zoomMode ? "native-save-button" : "native-quiet-button"} onClick={() => setZoomMode((value) => !value)} disabled={!stem || busy}>＋ 添加缩放点</button>
+            <span>缩放点 {clicks.length} 个 · 点击画面记录当前帧和坐标</span>
+          </div>
           <div className="native-asset-strip">
             <span className={project?.hasOriginal ? "asset-ready" : ""}>原片 {project?.hasOriginal ? "可用" : "缺失"}</span>
             <span className={project?.hasBase ? "asset-ready" : ""}>底片 {project?.hasBase ? "可用" : "缺失"}</span>
@@ -141,13 +215,48 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
                   <label>起始帧<input type="number" min="0" value={cue.s} onChange={(event) => updateCue(index, { s: Number(event.target.value) })} /></label>
                   <label>结束帧<input type="number" min="0" value={cue.e} onChange={(event) => updateCue(index, { e: Number(event.target.value) })} /></label>
                 </div>
-                <textarea aria-label={`第 ${index + 1} 条字幕`} rows={2} value={cue.t}
-                  onChange={(event) => updateCue(index, { t: event.target.value })} placeholder="输入字幕文字…" />
+                <textarea aria-label={`第 ${index + 1} 条字幕`} rows={2} value={cue.t} onChange={(event) => updateCue(index, { t: event.target.value })} placeholder="输入字幕文字…" />
                 <button className="native-delete-cue" title="删除字幕" onClick={() => setCues((current) => current.filter((_, i) => i !== index))}>×</button>
               </div>
             )) : <div className="native-subtitle-empty">这个项目还没有字幕。可以添加字幕，或稍后接入自动识别功能。</div>}
           </div>
           <div className="native-editor-status"><span className="state-dot" />{message}</div>
+        </section>
+      </div>
+
+      <section className="native-timeline-panel">
+        <div className="native-panel-heading"><div><strong>时间轴</strong><small>{totalFrames ? `${totalFrames} 帧 · ${data?.info?.duration.toFixed(1)} 秒` : "等待视频信息"}</small></div><span>点击片段可定位或删除</span></div>
+        <div className="native-timeline-lanes">
+          <div className="native-lane"><label>缩放点</label><div className="native-lane-track">{clicks.map((point, i) => <button key={i} className="native-lane-marker zoom" style={{ left: `${percent(point.f)}%` }} title={`第 ${point.f} 帧 · 点击删除`} onClick={() => { const next = clicks.filter((_, index) => index !== i); setClicks(next); void persist("clicks", next); }} />)}</div></div>
+          <div className="native-lane"><label>删除片段</label><div className="native-lane-track">{cuts.map((cut, i) => <button key={i} className="native-lane-range cut" style={{ left: `${percent(cut.s)}%`, width: `${Math.max(.3, percent(cut.e) - percent(cut.s))}%` }} title={`删除 ${cut.s}–${cut.e} 帧 · 点击删除`} onClick={() => { const next = cuts.filter((_, index) => index !== i); setCuts(next); void persist("cuts", next); }} />)}</div></div>
+          <div className="native-lane"><label>字幕</label><div className="native-lane-track">{cues.map((cue, i) => <button key={i} className="native-lane-range subtitle" style={{ left: `${percent(cue.s)}%`, width: `${Math.max(.3, percent(cue.e) - percent(cue.s))}%` }} title={cue.t || `字幕 ${i + 1}`} onClick={() => seekToCue(cue)} />)}</div></div>
+          <div className="native-lane"><label>图片覆盖</label><div className="native-lane-track">{overlays.map((overlay, i) => <button key={i} className="native-lane-range overlay" style={{ left: `${percent(overlay.s)}%`, width: `${Math.max(.3, percent(overlay.e) - percent(overlay.s))}%` }} title={`${overlay.img} · 点击删除`} onClick={() => { const next = overlays.filter((_, index) => index !== i); setOverlays(next); void persist("overlays", next); }} />)}</div></div>
+        </div>
+      </section>
+
+      <div className="native-editor-tools">
+        <section className="native-tool-card">
+          <div className="native-panel-heading"><div><strong>删除片段</strong><small>设置需要从成片中移除的帧范围</small></div><span>{cuts.length} 段</span></div>
+          <div className="native-tool-controls">
+            <label>起始帧<input type="number" min="0" value={cutStart} onChange={(event) => setCutStart(event.target.value)} /></label>
+            <label>结束帧<input type="number" min="0" value={cutEnd} onChange={(event) => setCutEnd(event.target.value)} /></label>
+            <button className="native-save-button" onClick={addCut} disabled={!stem || busy}>添加删除段</button>
+          </div>
+          <small className="native-tool-hint">已保存的删除段可在上方时间轴点击移除。</small>
+        </section>
+        <section className="native-tool-card">
+          <div className="native-panel-heading"><div><strong>图片 / GIF 覆盖</strong><small>上传图片并设置显示帧范围</small></div><span>{overlays.length} 项</span></div>
+          <div className="native-tool-controls">
+            <input type="file" accept="image/png,image/jpeg,image/bmp,image/webp,image/gif" onChange={(event) => setOverlayFile(event.target.files?.[0] ?? null)} />
+            <button className="native-quiet-button" onClick={() => void uploadOverlay()} disabled={!overlayFile || busy}>上传</button>
+          </div>
+          {overlayPreview && <img className="native-overlay-preview" src={overlayPreview} alt="待添加的覆盖图片预览" />}
+          {overlayName && <div className="native-tool-controls">
+            <label>起始帧<input type="number" min="0" value={overlayStart} onChange={(event) => setOverlayStart(event.target.value)} /></label>
+            <label>结束帧<input type="number" min="0" value={overlayEnd} onChange={(event) => setOverlayEnd(event.target.value)} /></label>
+            <button className="native-save-button" onClick={addOverlay} disabled={busy}>添加覆盖</button>
+          </div>}
+          <small className="native-tool-hint">GIF 覆盖时长沿用原有处理规则；时间轴点击覆盖段可删除。</small>
         </section>
       </div>
     </div>
