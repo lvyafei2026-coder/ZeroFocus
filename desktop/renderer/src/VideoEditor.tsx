@@ -20,6 +20,8 @@ type EditorState = {
   ffmpegOK: boolean;
 };
 type UploadResult = { ok: boolean; err?: string; name: string; url: string; duration?: number };
+type AudioClip = { name: string; size: number; dur: number };
+type TaskState = { running: boolean; phase: string; log: string; done: boolean; error: string };
 
 export default function VideoEditor({ servicePort }: { servicePort: number }) {
   const base = `http://127.0.0.1:${servicePort}`;
@@ -40,6 +42,8 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
   const [overlayName, setOverlayName] = useState("");
   const [overlayPreview, setOverlayPreview] = useState("");
   const [overlayDuration, setOverlayDuration] = useState(0);
+  const [audioChoice, setAudioChoice] = useState("");
+  const [task, setTask] = useState<TaskState>({ running: false, phase: "", log: "", done: false, error: "" });
 
   const load = useCallback(async (selected?: string) => {
     setBusy(true);
@@ -64,6 +68,20 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
   }, [base]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const timer = window.setInterval(async () => {
+      try {
+        const response = await fetch(`${base}/api/task`);
+        if (response.ok) {
+          const next = await response.json() as TaskState;
+          setTask(next);
+          if (!next.running && next.done) setMessage(next.phase || "处理完成");
+          if (!next.running && next.error) setMessage(next.error);
+        }
+      } catch { /* keep the last task status while the service reconnects */ }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [base]);
 
   const project = useMemo(() => data?.projects.find((item) => item.stem === stem), [data, stem]);
   const fps = data?.info?.fps || 30;
@@ -169,6 +187,41 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
     setOverlays(next); void persist("overlays", next);
     setOverlayName(""); setOverlayPreview(""); setOverlayFile(null); setOverlayDuration(0);
   };
+
+  const chooseAudio = async (name: string) => {
+    if (!stem) return;
+    setBusy(true);
+    try {
+      await post("/api/audio/select", { stem, audio: name });
+      setAudioChoice(name);
+      setMessage(name ? `声音来源已切换：${name}` : "已恢复使用视频原声");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "选择音频失败");
+    } finally { setBusy(false); }
+  };
+  const saveBeforeTask = async () => {
+    if (!stem) throw new Error("请先选择视频项目");
+    await post("/api/subtitles", { stem, subtitles: cues, fps });
+    await post("/api/clicks", { stem, clicks });
+    await post("/api/cuts", { stem, cuts });
+    await post("/api/overlays", { stem, items: overlays });
+  };
+  const startTask = async (kind: "gensrt" | "burn" | "render" | "oneclick") => {
+    if (!stem || busy || task.running) return;
+    if (project?.writing) { setMessage("视频仍在录制或写入中，请完成后再处理"); return; }
+    if (kind === "gensrt" && data?.hasSrt && !window.confirm("自动识别会覆盖当前字幕稿，确定继续吗？")) return;
+    setBusy(true);
+    try {
+      if (kind !== "gensrt") await saveBeforeTask();
+      const result = await post(`/api/${kind}`, { stem });
+      setMessage(kind === "gensrt" ? "已提交自动字幕识别任务" :
+        kind === "burn" ? "已提交字幕烧录任务" :
+        kind === "render" ? "已提交完整重渲任务" : "已提交一键成片任务");
+      setTask((current) => ({ ...current, running: true, phase: "任务已提交", error: "", done: false }));
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "任务提交失败");
+    } finally { setBusy(false); }
+  };
   const percent = (frame: number) => totalFrames ? Math.max(0, Math.min(100, frame / totalFrames * 100)) : 0;
 
   return (
@@ -184,6 +237,29 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
         </div>
         <div className="native-project-meta">{data?.info ? `${data.info.width} × ${data.info.height} · ${fps.toFixed(2)} fps · ${data.info.duration.toFixed(1)} 秒` : "等待选择视频项目"}</div>
       </div>
+
+
+      <section className="native-audio-task-panel">
+        <div className="native-audio-controls">
+          <label>声音来源
+            <select value={audioChoice} disabled={!stem || busy || task.running} onChange={(event) => void chooseAudio(event.target.value)}>
+              <option value="">原声（视频原音）</option>
+              {(data?.audios ?? []).map((audio) => <option key={audio.name} value={audio.name}>{audio.name} · {audio.dur ? audio.dur.toFixed(1) + " 秒" : "时长未知"}</option>)}
+            </select>
+          </label>
+          <button className="native-quiet-button" onClick={() => void load(stem)} disabled={busy || task.running}>刷新音频库</button>
+          <button className="native-quiet-button" onClick={() => void startTask("gensrt")} disabled={!stem || busy || task.running}>自动识别字幕</button>
+        </div>
+        <div className="native-task-actions">
+          <button className="native-quiet-button" onClick={() => void startTask("burn")} disabled={!stem || busy || task.running}>烧录字幕</button>
+          <button className="native-quiet-button" onClick={() => void startTask("render")} disabled={!stem || busy || task.running}>完整重渲（含缩放）</button>
+          <button className="native-save-button" onClick={() => void startTask("oneclick")} disabled={!stem || busy || task.running}>一键成片</button>
+        </div>
+        <div className={task.running ? "native-task-status is-running" : task.error ? "native-task-status is-error" : "native-task-status"}>
+          <div><span className="state-dot" />{task.running ? (task.phase || "正在处理…") : task.error ? `处理失败：${task.error}` : task.done ? "最近任务已完成" : "处理服务就绪"}</div>
+          {task.log && <pre>{task.log}</pre>}
+        </div>
+      </section>
 
       <div className="native-editor-grid">
         <section className="native-preview-panel">
