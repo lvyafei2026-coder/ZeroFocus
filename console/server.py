@@ -1730,6 +1730,10 @@ class Handler(BaseHTTPRequestHandler):
             body = open(os.path.join(HERE, "index.html"), "rb").read()
             return self._send(200, body, "text/html; charset=utf-8")
 
+        if path == "/theme.css":
+            body = open(os.path.join(HERE, "theme.css"), "rb").read()
+            return self._send(200, body, "text/css; charset=utf-8")
+
         if path in ("/concat", "/concat.html"):
             body = open(CONCAT_HTML, "rb").read()
             return self._send(200, body, "text/html; charset=utf-8")
