@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { MouseEvent } from "react";
 
 type Project = { stem: string; hasOriginal: boolean; hasBase: boolean; hasSrt: boolean; hasFinal: boolean; writing: boolean };
 type Cue = { s: number; e: number; t: string };
@@ -119,7 +120,7 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
     const next = [...cuts, { s, e }].sort((a, b) => a.s - b.s);
     setCuts(next); void persist("cuts", next);
   };
-  const addZoomPoint = (event: React.MouseEvent<HTMLVideoElement>) => {
+  const addZoomPoint = (event: MouseEvent<HTMLVideoElement>) => {
     if (!zoomMode || !data?.info) return;
     const video = event.currentTarget;
     const rect = video.getBoundingClientRect();
