@@ -93,7 +93,7 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
           if (!next.running && next.error) setMessage(next.error);
         }
       } catch { /* keep the last task status while the service reconnects */ }
-    }, 1000);
+    }, 500);
     return () => window.clearInterval(timer);
   }, [base, stem, load]);
 
@@ -290,7 +290,7 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
       setMessage(kind === "gensrt" ? "已提交自动字幕识别任务" :
         kind === "burn" ? "已提交字幕烧录任务" :
         kind === "render" ? "已提交完整重渲任务" : "已提交一键成片任务");
-      setTask((current) => ({ ...current, running: true, phase: "任务已提交", error: "", done: false }));
+      setTask((current) => ({ ...current, running: true, phase: kind === "gensrt" ? "正在启动字幕识别…" : "任务已提交", log: kind === "gensrt" ? "已提交字幕识别请求，正在等待本地识别进程启动…" : current.log, error: "", done: false }));
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "任务提交失败");
     } finally { setBusy(false); }
@@ -333,7 +333,7 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
         </div>
         <div className={task.running ? "native-task-status is-running" : task.error ? "native-task-status is-error" : "native-task-status"}>
           <div><span className="state-dot" />{task.running ? (task.phase || "正在处理…") : task.error ? `处理失败：${task.error}` : task.done ? "最近任务已完成" : "处理服务就绪"}</div>
-          {task.log && <pre>{task.log}</pre>}
+          <pre className="native-task-log">{task.log || (task.running ? "正在等待处理进程输出…" : "暂无任务日志。启动自动字幕识别后，处理阶段和日志会显示在这里。")}</pre>
         </div>
       </section>
 
