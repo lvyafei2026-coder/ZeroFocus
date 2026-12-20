@@ -1922,6 +1922,7 @@ class Handler(BaseHTTPRequestHandler):
                 "cuts": load_edits(stem, "cuts") if stem else [],
                 "overlays": load_edits(stem, "overlays") if stem else [],
                 "audioChoice": load_audio_choice(stem) if stem else "",
+                "zoomSettings": {k: _paths.CFG.get(k, v) for k, v in {"scale": 1.75, "zoomIn": 14, "hold": 30, "zoomOut": 20}.items()},
                 "audios": list_audio_clips(),
                 "task": ts, "ffmpegOK": os.path.exists(FFMPEG),
             })
@@ -2241,6 +2242,33 @@ class Handler(BaseHTTPRequestHandler):
             out = [{"s": c["s"]/fps, "e": c["e"]/fps, "t": c["t"]} for c in cues]
             write_srt(proj["srt"], out)
             return self._json({"ok": True, "count": len(out), "path": proj["srt"]})
+
+        if path == "/api/zoom-settings":
+            values = b.get("settings", {})
+            defaults = {"scale": 1.75, "zoomIn": 14, "hold": 30, "zoomOut": 20}
+            try:
+                settings = {
+                    "scale": float(values.get("scale", defaults["scale"])),
+                    "zoomIn": int(values.get("zoomIn", defaults["zoomIn"])),
+                    "hold": int(values.get("hold", defaults["hold"])),
+                    "zoomOut": int(values.get("zoomOut", defaults["zoomOut"])),
+                }
+                if not (1.0 <= settings["scale"] <= 3.0):
+                    raise ValueError("缩放倍率必须在 1.0–3.0 之间")
+                if any(settings[k] < 1 or settings[k] > 300 for k in ("zoomIn", "hold", "zoomOut")):
+                    raise ValueError("缩放时长必须在 1–300 帧之间")
+                config_path = os.path.join(_paths.ROOT, "config.json")
+                config = {}
+                if os.path.isfile(config_path):
+                    with open(config_path, encoding="utf-8") as source:
+                        config = json.load(source)
+                config.update(settings)
+                with open(config_path, "w", encoding="utf-8") as target:
+                    json.dump(config, target, ensure_ascii=False, indent=2)
+                _paths.CFG.update(settings)
+                return self._json({"ok": True, "settings": settings})
+            except (TypeError, ValueError, OSError, json.JSONDecodeError) as e:
+                return self._json({"ok": False, "err": str(e)})
 
         if path == "/api/clicks":
             stem = b.get("stem")
