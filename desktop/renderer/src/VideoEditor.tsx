@@ -547,7 +547,8 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
             <button className="native-quiet-button" onClick={() => setOverlayFrameFromPreview("start")} disabled={!stem || !totalFrames}>取当前画面</button>
             <label>结束帧<input type="number" min="0" max={Math.max(0, totalFrames - 1)} value={overlayEnd} onChange={(event) => setOverlayEnd(event.target.value)} /></label>
             <button className="native-quiet-button" onClick={() => setOverlayFrameFromPreview("end")} disabled={!stem || !totalFrames}>取当前画面</button>
-            <button className="native-save-button" onClick={() => void addOverlay()} disabled={busy || (!overlayName && !overlayFile)}>{selectedOverlayIndex >= 0 ? "保存修改" : "添加覆盖"}</button>\n            {selectedOverlayIndex >= 0 && <button className="native-quiet-button" onClick={() => deleteOverlay(selectedOverlayIndex)} disabled={busy}>删除覆盖</button>}\n            {selectedOverlayIndex >= 0 && <button className="native-quiet-button" onClick={cancelOverlayEdit} disabled={busy}>取消编辑</button>}
+            <button className="native-save-button" onClick={() => void addOverlay()} disabled={busy || (!overlayName && !overlayFile)}>{selectedOverlayIndex >= 0 ? "保存修改" : "添加覆盖"}</button>
+            {selectedOverlayIndex >= 0 && <button className="native-quiet-button" onClick={() => deleteOverlay(selectedOverlayIndex)} disabled={busy}>删除覆盖</button>}\n            {selectedOverlayIndex >= 0 && <button className="native-quiet-button" onClick={cancelOverlayEdit} disabled={busy}>取消编辑</button>}
           </div>
           <small className="native-tool-hint">在时间轴点击已有覆盖段可重新编辑起止帧、更换图片或删除；GIF 覆盖时长沿用原有处理规则。</small>
         </section>
