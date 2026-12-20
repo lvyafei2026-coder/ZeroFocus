@@ -39,6 +39,7 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
   const [overlayFile, setOverlayFile] = useState<File | null>(null);
   const [overlayName, setOverlayName] = useState("");
   const [overlayPreview, setOverlayPreview] = useState("");
+  const [overlayDuration, setOverlayDuration] = useState(0);
 
   const load = useCallback(async (selected?: string) => {
     setBusy(true);
@@ -147,6 +148,7 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
       const result = await post("/api/upload-image", { data: dataUrl, name: overlayFile.name }) as UploadResult;
       if (!result.ok) throw new Error(result.err || "上传失败");
       setOverlayName(result.name);
+      setOverlayDuration(result.duration || 0);
       setOverlayPreview(`${base}${result.url}&t=${Date.now()}`);
       const start = Number(overlayStart);
       const end = result.duration && /\.gif$/i.test(result.name)
@@ -161,9 +163,11 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
     if (!overlayName || !Number.isInteger(s) || !Number.isInteger(e) || s < 0 || e < s || (totalFrames && e >= totalFrames)) {
       setMessage("请先上传图片，并填写有效的起止帧"); return;
     }
-    const next = [...overlays, { s, e, img: overlayName }].sort((a, b) => a.s - b.s);
+    const item: Overlay = { s, e, img: overlayName };
+    if (/\\.gif$/i.test(overlayName) && overlayDuration) item.dur = overlayDuration;
+    const next = [...overlays, item].sort((a, b) => a.s - b.s);
     setOverlays(next); void persist("overlays", next);
-    setOverlayName(""); setOverlayPreview(""); setOverlayFile(null);
+    setOverlayName(""); setOverlayPreview(""); setOverlayFile(null); setOverlayDuration(0);
   };
   const percent = (frame: number) => totalFrames ? Math.max(0, Math.min(100, frame / totalFrames * 100)) : 0;
 
