@@ -2453,7 +2453,8 @@ if __name__ == "__main__":
         os.makedirs(GIF_DIR, exist_ok=True)
         os.makedirs(AUDIO_DIR, exist_ok=True)
         os.makedirs(_paths.temp_dir(), exist_ok=True)
-        port = 3001
+        # 桌面客户端通过环境变量传入动态端口；独立浏览器模式仍默认使用 3001。
+        port = int(os.environ.get("ZEROFOCUS_PORT", "3001"))
         srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
         print(f"操作台已启动：http://localhost:{port}")
         print(f"项目目录：{VIDEO_DIR}")
