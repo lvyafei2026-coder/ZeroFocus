@@ -148,7 +148,7 @@ function createWindow() {
     height: 920,
     minWidth: 1080,
     minHeight: 720,
-    backgroundColor: "#111318",
+    backgroundColor: "#0b0e14",
     show: false,
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
@@ -163,7 +163,29 @@ function createWindow() {
     mainWindow = null;
   });
 
-  mainWindow.loadURL(`http://127.0.0.1:${servicePort}/`);
+  const rendererUrl = process.env.ZEROFOCUS_RENDERER_URL;
+  if (rendererUrl) {
+    mainWindow.loadURL(rendererUrl);
+  } else {
+    mainWindow.loadFile(path.join(projectRoot, "desktop", "renderer-dist", "index.html"));
+  }
+}
+
+function openLegacyWorkbench() {
+  const legacyWindow = new BrowserWindow({
+    width: 1440,
+    height: 920,
+    minWidth: 1080,
+    minHeight: 720,
+    title: "ZeroFocus · 旧版工作台",
+    backgroundColor: "#0b0e14",
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  legacyWindow.loadURL(`http://127.0.0.1:${servicePort}/`);
 }
 
 ipcMain.handle("desktop:get-info", () => ({
@@ -172,6 +194,11 @@ ipcMain.handle("desktop:get-info", () => ({
   servicePort,
   packaged: app.isPackaged,
 }));
+
+ipcMain.handle("desktop:open-legacy", () => {
+  openLegacyWorkbench();
+  return true;
+});
 
 app.on("second-instance", () => {
   if (mainWindow) {
