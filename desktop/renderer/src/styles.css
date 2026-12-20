@@ -280,3 +280,7 @@ h1 { margin: 0; color: #f0f2f8; font-size: 27px; line-height: 1.4; letter-spacin
 .app-shell .nav-label {
   font-size: 14px;
 }
+
+
+.native-overlay-frame-controls { align-items:end; }
+.native-overlay-frame-controls > button { white-space:nowrap; }
