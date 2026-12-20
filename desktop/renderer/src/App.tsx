@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import VideoEditor from "./VideoEditor";
+import ConcatTool from "./ConcatTool";
 
 type DesktopInfo = {
   version: string;
@@ -122,6 +123,8 @@ export default function App() {
           <div className="tool-workspace tool-workspace-live">
             {desktopInfo ? active === "editor" ? (
               <VideoEditor servicePort={desktopInfo.servicePort} />
+            ) : active === "concat" ? (
+              <ConcatTool servicePort={desktopInfo.servicePort} />
             ) : (
               <iframe
                 key={active}
