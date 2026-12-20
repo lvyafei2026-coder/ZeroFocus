@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, Menu } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, Menu, session } = require("electron");
 const { spawn, execFile } = require("node:child_process");
 const net = require("node:net");
 const path = require("node:path");
@@ -212,6 +212,15 @@ app.on("second-instance", () => {
 app.whenReady().then(async () => {
   if (!hasSingleInstanceLock) return;
   // Remove Electron default File / Edit / View / Window menu from desktop windows.
+  // Allow microphone capture only from the packaged local renderer.
+  session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    const origin = details?.requestingUrl || webContents.getURL();
+    callback(permission === "media" && origin.startsWith("file://"));
+  });
+  session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
+    return permission === "media" && String(requestingOrigin || "").startsWith("file://");
+  });
+
   Menu.setApplicationMenu(null);
   try {
     await startPythonService();
