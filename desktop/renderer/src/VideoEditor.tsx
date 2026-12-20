@@ -190,6 +190,24 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
     } catch (error) { setMessage(error instanceof Error ? error.message : "上传图片失败"); }
     finally { setBusy(false); }
   };
+  const setOverlayFrameFromPreview = (target: "start" | "end") => {
+    const video = document.querySelector<HTMLVideoElement>("#native-editor-video");
+    if (!video || !stem) {
+      setMessage("请先选择并预览一个视频项目");
+      return;
+    }
+    const frame = Math.max(0, Math.min(Math.max(0, totalFrames - 1), Math.round(video.currentTime * fps)));
+    if (target === "start") {
+      setOverlayStart(String(frame));
+      if (Number(overlayEnd) < frame) setOverlayEnd(String(frame));
+      setMessage(`图片覆盖起始帧已设为 ${frame}`);
+    } else {
+      setOverlayEnd(String(frame));
+      if (Number(overlayStart) > frame) setOverlayStart(String(frame));
+      setMessage(`图片覆盖结束帧已设为 ${frame}`);
+    }
+  };
+
   const addOverlay = () => {
     const s = Number(overlayStart), e = Number(overlayEnd);
     if (!overlayName || !Number.isInteger(s) || !Number.isInteger(e) || s < 0 || e < s || (totalFrames && e >= totalFrames)) {
@@ -449,11 +467,13 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
             <button className="native-quiet-button" onClick={() => void uploadOverlay()} disabled={!overlayFile || busy}>上传</button>
           </div>
           {overlayPreview && <img className="native-overlay-preview" src={overlayPreview} alt="待添加的覆盖图片预览" />}
-          {overlayName && <div className="native-tool-controls">
-            <label>起始帧<input type="number" min="0" value={overlayStart} onChange={(event) => setOverlayStart(event.target.value)} /></label>
-            <label>结束帧<input type="number" min="0" value={overlayEnd} onChange={(event) => setOverlayEnd(event.target.value)} /></label>
-            <button className="native-save-button" onClick={addOverlay} disabled={busy}>添加覆盖</button>
-          </div>}
+          <div className="native-tool-controls native-overlay-frame-controls">
+            <label>起始帧<input type="number" min="0" max={Math.max(0, totalFrames - 1)} value={overlayStart} onChange={(event) => setOverlayStart(event.target.value)} /></label>
+            <button className="native-quiet-button" onClick={() => setOverlayFrameFromPreview("start")} disabled={!stem || !totalFrames}>取当前画面</button>
+            <label>结束帧<input type="number" min="0" max={Math.max(0, totalFrames - 1)} value={overlayEnd} onChange={(event) => setOverlayEnd(event.target.value)} /></label>
+            <button className="native-quiet-button" onClick={() => setOverlayFrameFromPreview("end")} disabled={!stem || !totalFrames}>取当前画面</button>
+            <button className="native-save-button" onClick={addOverlay} disabled={busy || !overlayName}>添加覆盖</button>
+          </div>
           <small className="native-tool-hint">GIF 覆盖时长沿用原有处理规则；时间轴点击覆盖段可删除。</small>
         </section>
       </div>
