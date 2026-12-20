@@ -11,6 +11,9 @@ let servicePort = null;
 let shuttingDown = false;
 let logStream = null;
 
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) app.quit();
+
 const isWindows = process.platform === "win32";
 const projectRoot = app.isPackaged
   ? path.join(process.resourcesPath, "app")
@@ -170,7 +173,15 @@ ipcMain.handle("desktop:get-info", () => ({
   packaged: app.isPackaged,
 }));
 
+app.on("second-instance", () => {
+  if (mainWindow) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  }
+});
+
 app.whenReady().then(async () => {
+  if (!hasSingleInstanceLock) return;
   try {
     await startPythonService();
     createWindow();
