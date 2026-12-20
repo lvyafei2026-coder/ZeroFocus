@@ -18,6 +18,9 @@ type EditorState = {
   hasFinal: boolean;
   writing: boolean;
   ffmpegOK: boolean;
+  audios: AudioClip[];
+  audioChoice: string;
+  task: TaskState;
 };
 type UploadResult = { ok: boolean; err?: string; name: string; url: string; duration?: number };
 type AudioClip = { name: string; size: number; dur: number };
@@ -59,6 +62,8 @@ export default function VideoEditor({ servicePort }: { servicePort: number }) {
       setClicks(next.clicks ?? []);
       setCuts(next.cuts ?? []);
       setOverlays(next.overlays ?? []);
+      setAudioChoice(next.audioChoice ?? "");
+      setTask(next.task ?? { running: false, phase: "", log: "", done: false, error: "" });
       setMessage(next.stem ? "项目已加载" : "还没有可剪辑的视频项目");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "无法连接本地处理服务");
