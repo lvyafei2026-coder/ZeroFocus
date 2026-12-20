@@ -133,8 +133,32 @@
   #imgModal .mbar .grow{flex:1}
 </style>
 <link rel="stylesheet" href="/theme.css">
+<style>
+  /* Electron desktop mode: the outer React shell owns app navigation and title context. */
+  body.desktop-mode { min-height:100vh; overflow:auto; background:var(--bg); }
+  body.desktop-mode > header { display:none; }
+  body.desktop-mode > .wrap {
+    min-height:100vh; padding:14px 16px 22px;
+    grid-template-columns:minmax(0,1.2fr) minmax(360px,1fr);
+    gap:14px; align-items:stretch;
+  }
+  body.desktop-mode .stage { height:clamp(300px,48vh,620px); }
+  body.desktop-mode #subCard { min-height:300px; }
+  body.desktop-mode #subCard .subs { max-height:38vh; overflow:auto; }
+  body.desktop-mode .card { border-radius:8px; }
+  body.desktop-mode .log { max-height:130px; }
+  @media(max-width:1100px) {
+    body.desktop-mode > .wrap { grid-template-columns:minmax(0,1fr); }
+    body.desktop-mode #subCard .subs { max-height:420px; }
+  }
+</style>
+<script>
+  if (new URLSearchParams(location.search).get("desktop") === "1") {
+    document.documentElement.classList.add("desktop-mode");
+  }
+</script>
 </head>
-<body>
+<body class="desktop-mode">
 <header>
   <h1>零镜 ZeroFocus · 视频剪辑操作台</h1>
   <span class="tag">字幕直接改 · 画面点选缩放 · 一键出片</span>
