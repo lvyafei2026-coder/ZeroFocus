@@ -289,3 +289,10 @@ Electron 基础启动已由用户在 Windows 本机验证通过；新增 React r
 - /api/promo/script/save 校验保留开场、结尾和全部基础素材分镜，并校验额外分镜引用有效素材；保存后使静音预览、最终成片和音色特征失效，需重新生成。
 - promo_build_scenes 按脚本行顺序生成 Remotion scenes，支持同一素材被多个分镜重复引用；配音脚本仍按 sceneId 对齐，静音预览与最终画面沿用既有 Remotion 和本地 TTS 管线。
 - 当前新增分镜仅能复用项目内已上传的素材作为画面来源；提示词生成的是镜头规划与文字描述，不会凭空生成新图片/视频，也不会自动剪出素材中的指定时间片段。要实现真正的 AI 场景画面生成或素材内片段定位，需要后续增加独立媒体生成/时间段编辑能力。
+
+
+### Promotion Remotion 动态端口修复
+
+- Promotion 的 Remotion props 中素材 src 由 Python 服务端生成。桌面端服务端口由 Electron 通过 ZEROFOCUS_PORT 动态分配，因此 PROMO_ORIGIN 必须从该环境变量构造，不能固定写死 127.0.0.1:3001。
+- server.py 当前使用 `http://127.0.0.1:{ZEROFOCUS_PORT}` 作为 Remotion 素材读取地址；独立浏览器旧模式未设置变量时默认回退 3001。
+- 这确保 Electron 下 Remotion Chromium 能访问 /api/promo/asset，避免端口错误导致素材请求 ERR_CONNECTION_REFUSED 及后续渲染进程 EPIPE。
