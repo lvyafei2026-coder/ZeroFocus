@@ -464,3 +464,138 @@ h1 { margin: 0; color: #f0f2f8; font-size: 27px; line-height: 1.4; letter-spacin
 .native-task-status pre{max-height:190px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:9px 0 0;padding:10px;background:#0b0e13;border-radius:6px;color:#aeb7c7;font:11px/1.6 Consolas,monospace}
 .promo-page .native-upload input{display:none}
 @media(max-width:1050px){.promo-grid{grid-template-columns:1fr}}
+
+
+/* Promotion Studio: restore a stable desktop layout and keep the page independently scrollable. */
+.tool-workspace-live:has(.promo-page) {
+  display: block;
+  min-height: 0;
+  height: calc(100vh - 94px);
+  overflow: hidden;
+}
+.promo-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 26px 30px 28px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  align-items: stretch;
+}
+.promo-page .tool-page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  margin-bottom: 2px;
+}
+.promo-page .tool-page-heading h1 {
+  margin: 5px 0 0;
+  font-size: 24px;
+  line-height: 1.35;
+}
+.promo-page .tool-page-heading p {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.promo-projectbar {
+  width: 100%;
+  min-width: 0;
+}
+.promo-projectbar > label {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.promo-projectbar select,
+.promo-projectbar input {
+  min-width: 150px;
+  max-width: 300px;
+  flex: 1 1 180px;
+}
+.promo-projectbar button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.promo-grid {
+  display: grid;
+  grid-template-columns: minmax(290px, .88fr) minmax(0, 1.12fr);
+  grid-template-rows: auto auto;
+  gap: 14px;
+  align-items: start;
+  width: 100%;
+  min-width: 0;
+}
+.promo-grid > .native-card {
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
+}
+.promo-grid > .native-card:nth-child(1) {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+.promo-grid > .native-card:nth-child(2) {
+  grid-column: 2;
+  grid-row: 1;
+}
+.promo-grid > .native-card:nth-child(3) {
+  grid-column: 2;
+  grid-row: 2;
+}
+.promo-assets,
+.promo-script {
+  min-width: 0;
+}
+.promo-asset-copy {
+  overflow: hidden;
+}
+.promo-asset button {
+  white-space: nowrap;
+}
+.promo-page input,
+.promo-page select,
+.promo-page textarea {
+  max-width: 100%;
+}
+.promo-page .promo-field textarea,
+.promo-page .promo-script textarea {
+  display: block;
+  min-width: 0;
+}
+.promo-page .native-task-status {
+  flex: 0 0 auto;
+  min-width: 0;
+  width: 100%;
+}
+@media (max-width: 1120px) {
+  .promo-page { padding: 22px 20px 24px; }
+  .promo-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+  }
+  .promo-grid > .native-card:nth-child(1),
+  .promo-grid > .native-card:nth-child(2),
+  .promo-grid > .native-card:nth-child(3) {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
+@media (max-width: 720px) {
+  .promo-page { padding: 16px 14px 20px; }
+  .promo-projectbar { align-items: stretch; }
+  .promo-projectbar select,
+  .promo-projectbar input {
+    min-width: 100%;
+    max-width: none;
+    flex-basis: 100%;
+  }
+  .promo-projectbar button { flex: 1 1 auto; }
+  .promo-asset { flex-wrap: wrap; }
+  .promo-asset-copy { flex: 1 1 calc(100% - 36px); }
+}
