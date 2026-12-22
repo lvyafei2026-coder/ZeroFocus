@@ -3,6 +3,7 @@ import VideoEditor from "./VideoEditor";
 import ConcatTool from "./ConcatTool";
 import GifMaker from "./GifMaker";
 import AudioRecorder from "./AudioRecorder";
+import PromoStudio from "./PromoStudio";
 
 type DesktopInfo = {
   version: string;
@@ -17,6 +18,7 @@ const sections = [
   { id: "concat", label: "视频拼接", icon: "layers", description: "多个视频快速合并" },
   { id: "gif", label: "GIF 制作", icon: "image", description: "多张图片制作 GIF 动图" },
   { id: "audio", label: "录音转写", icon: "audio", description: "语音识别与文字整理" },
+  { id: "promo", label: "配音字幕成片", icon: "spark", description: "AI 文案、旁白配音与字幕成片" },
 ];
 
 function NavIcon({ name, size = 19 }: { name: string; size?: number }) {
@@ -98,7 +100,7 @@ export default function App() {
 
             <div className="home-columns">
               <section className="start-panel">
-                <div className="panel-heading"><div><span className="panel-kicker">START CREATING</span><h2>开始创作</h2></div><span className="panel-index">01 / 04</span></div>
+                <div className="panel-heading"><div><span className="panel-kicker">START CREATING</span><h2>开始创作</h2></div><span className="panel-index">01 / 05</span></div>
                 <div className="start-list">
                   {sections.slice(1).map((section, index) => (
                     <button className="start-row" key={section.id} onClick={() => setActive(section.id)}>
@@ -131,6 +133,8 @@ export default function App() {
               <GifMaker servicePort={desktopInfo.servicePort} />
             ) : active === "audio" ? (
               <AudioRecorder servicePort={desktopInfo.servicePort} />
+            ) : active === "promo" ? (
+              <PromoStudio servicePort={desktopInfo.servicePort} />
             ) : (
               <iframe
                 key={active}
