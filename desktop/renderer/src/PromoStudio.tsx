@@ -77,7 +77,7 @@ export default function PromoStudio({ servicePort }: Props) {
     try{for(const file of Array.from(files)){
       const r=await fetch(base+"/api/promo/upload?job="+encodeURIComponent(job.id)+"&name="+encodeURIComponent(file.name),{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:file});
       const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.err||"上传失败");
-      setJob(cur=>cur?{...cur,assets:[...cur.assets,d.asset],script:[],baseReady:false,finalReady:false}:cur);
+      setJob(cur=>cur?{...cur,assets:[...cur.assets,d.asset],script:[],baseReady:false,finalReady:false}:cur);setSceneAssetId(cur=>cur||d.asset.id);
     }tell("素材上传完成。","done");}catch(e){tell("上传失败："+(e as Error).message,"error");}finally{setBusy(false);}
   };
   const move = (i:number,delta:number) => setJob(cur=>{
@@ -109,6 +109,7 @@ export default function PromoStudio({ servicePort }: Props) {
   const generate = () => action(async()=>{if(!job)return;await save();await run("/api/promo/script",{id:job.id},"正在生成旁白与素材顺序…");await loadJob(job.id);tell("文案和素材顺序已生成。","done");});
   const addScene = () => action(async()=>{
     if(!job)return;
+    if(!job.script.length)throw new Error("请先生成初始分镜，再增加场景");
     if(!scenePrompt.trim())throw new Error("请先输入新增分镜的提示词");
     if(!sceneAssetId)throw new Error("请选择该分镜使用的素材");
     const d=await post("/api/promo/scene/add",{id:job.id,prompt:scenePrompt.trim(),assetId:sceneAssetId});
@@ -173,7 +174,7 @@ export default function PromoStudio({ servicePort }: Props) {
         <div className="promo-add-scene">
           <strong>通过提示词增加分镜</strong>
           <p className="native-hint">描述希望新增的镜头内容，并选择一个已有素材作为画面来源。</p>
-          <div className="promo-add-scene-controls"><select value={sceneAssetId} disabled={!job?.assets.length||busy} onChange={e=>setSceneAssetId(e.target.value)}>{job?.assets.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select><textarea value={scenePrompt} maxLength={1200} disabled={!job||busy} placeholder="例如：增加一个产品细节特写镜头，先从整体过渡到关键部位，配合简短旁白强调核心卖点。 " onChange={e=>setScenePrompt(e.target.value)}/><button className="primary" disabled={!job||busy||!job.assets.length||!scenePrompt.trim()} onClick={addScene}>＋ AI 增加分镜</button></div>
+          <div className="promo-add-scene-controls"><select value={sceneAssetId} disabled={!job?.assets.length||busy} onChange={e=>setSceneAssetId(e.target.value)}>{job?.assets.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select><textarea value={scenePrompt} maxLength={1200} disabled={!job||busy} placeholder="例如：增加一个产品细节特写镜头，先从整体过渡到关键部位，配合简短旁白强调核心卖点。 " onChange={e=>setScenePrompt(e.target.value)}/><button className="primary" disabled={!job||busy||!job.assets.length||!job.script.length||!scenePrompt.trim()} onClick={addScene}>＋ AI 增加分镜</button></div>
         </div>
         <div className="promo-actions"><button className="primary" disabled={!job?.script.length||busy} onClick={renderBase}>生成静音预览</button></div>
         {job?.baseReady&&<div className="promo-video"><video controls src={out("base")}/><a href={out("base")} download>下载静音预览</a></div>}
