@@ -500,7 +500,8 @@ PROMO_DIR = _paths.user_sub("promo")
 PROMO_JOBS_DIR = os.path.join(PROMO_DIR, "jobs")
 PROMO_HTML = os.path.join(HERE, "maker.html")
 PROMO_VOICE_SCRIPT = os.path.join(ROOT, "scripts", "promo_voice.py")
-PROMO_ORIGIN = "http://127.0.0.1:3001"
+# Electron 桌面端通过 ZEROFOCUS_PORT 注入动态端口；旧浏览器模式继续兼容 3001。
+PROMO_ORIGIN = f"http://127.0.0.1:{int(os.environ.get('ZEROFOCUS_PORT', '3001'))}"
 PROMO_MAX_UPLOAD = 1024 * 1024 * 1024
 PROMO_MAX_DESCRIPTION = 12000
 PROMO_MAX_WEB_PAGES = 3
