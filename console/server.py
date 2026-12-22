@@ -598,33 +598,45 @@ def promo_get_asset(job, asset_id):
 
 def promo_build_scenes(job, voice_durations=None):
     voice_durations = voice_durations or {}
-    scenes = [{
-        "id": "cover",
-        "kind": "cover",
-        "label": job.get("title") or "视频讲解",
-        "detail": promo_description_preview(job),
-        "durationInFrames": max(90, round(voice_durations.get("cover", 3) * 30)),
-    }]
-    for asset in job["assets"]:
+    assets = {asset["id"]: asset for asset in job.get("assets", [])}
+    rows = job.get("script") or []
+    if not rows:
+        rows = promo_script(job)
+    scenes = []
+    for row in rows:
+        scene_id = row.get("sceneId", "")
+        if scene_id == "cover":
+            scenes.append({
+                "id": scene_id, "kind": "cover",
+                "label": job.get("title") or "视频讲解",
+                "detail": row.get("visual") or promo_description_preview(job),
+                "durationInFrames": max(30, round(voice_durations.get(scene_id, 3) * 30)),
+            })
+            continue
+        if scene_id == "outro":
+            scenes.append({
+                "id": scene_id, "kind": "outro",
+                "label": row.get("label") or "了解更多",
+                "detail": row.get("visual") or job.get("title") or "视频讲解",
+                "durationInFrames": max(30, round(voice_durations.get(scene_id, 3) * 30)),
+            })
+            continue
+        asset_id = row.get("assetId") or scene_id
+        asset = assets.get(asset_id)
+        if not asset:
+            continue
         default_seconds = 5.0
         if asset["kind"] == "video":
             default_seconds = min(max(float(asset.get("duration") or 5), 3.0), 10.0)
-        seconds = max(1.0, float(voice_durations.get(asset["id"], default_seconds)))
+        seconds = max(1.0, float(voice_durations.get(scene_id, default_seconds)))
         scenes.append({
-            "id": asset["id"],
+            "id": scene_id,
             "kind": asset["kind"],
-            "src": f"{PROMO_ORIGIN}/api/promo/asset?job={job['id']}&asset={asset['id']}",
-            "label": asset.get("label") or asset["name"],
-            "detail": asset.get("detail", ""),
+            "src": f"{PROMO_ORIGIN}/api/promo/asset?job={job['id']}&asset={asset_id}",
+            "label": row.get("label") or asset.get("label") or asset["name"],
+            "detail": row.get("visual") or row.get("shot") or row.get("text") or asset.get("detail", ""),
             "durationInFrames": max(1, round(seconds * 30)),
         })
-    scenes.append({
-        "id": "outro",
-        "kind": "outro",
-        "label": "了解更多",
-        "detail": job["title"] or "视频讲解",
-        "durationInFrames": max(90, round(voice_durations.get("outro", 3) * 30)),
-    })
     return scenes
 
 def promo_script(job):
@@ -842,6 +854,69 @@ def promo_deepseek_script(job):
             "text": text,
         })
     return title.strip(), order, script
+
+def promo_ai_add_scene(job, prompt, asset_id):
+    if not promo_deepseek_api_key():
+        raise ValueError("增加 AI 分镜需要先配置 DeepSeek API Key")
+    asset = next((item for item in job.get("assets", []) if item.get("id") == asset_id), None)
+    if not asset:
+        raise ValueError("请选择一个有效素材作为该分镜的画面来源")
+    if not isinstance(prompt, str) or not prompt.strip() or len(prompt.strip()) > 1200:
+        raise ValueError("分镜提示词不能为空且不能超过 1200 个字符")
+    user_data = {
+        "videoTitle": job.get("title") or promo_default_title(job),
+        "projectDescription": (job.get("description") or "")[:PROMO_MAX_DESCRIPTION],
+        "asset": {"id": asset["id"], "name": asset.get("name", "")[:160],
+                  "kind": asset.get("kind", ""), "durationSeconds": asset.get("duration", 0)},
+        "prompt": prompt.strip(),
+        "existingScenes": [{"label": row.get("label", ""), "text": row.get("text", "")[:160]}
+                           for row in job.get("script", [])],
+    }
+    payload = {
+        "model": PROMO_DEEPSEEK_MODEL,
+        "messages": [
+            {"role": "system", "content": (
+                "你是视频分镜策划。根据用户提示，为指定的现有素材设计一个新增分镜。"
+                "你没有看到素材画面，只能依据文件名、类型、时长和用户文字，不得声称识别画面或编造素材内容。"
+                "输出 JSON，字段 label（分镜标题，最多40字）、shot（镜头/画面呈现方式，最多160字）、"
+                "visual（画面说明，最多240字）、text（中文旁白，最多300字）。"
+                "shot和visual必须可执行且具体；不需要输出 sceneId 或素材 ID。"
+            )},
+            {"role": "user", "content": json.dumps(user_data, ensure_ascii=False)},
+        ],
+        "stream": False, "thinking": {"type": "disabled"},
+        "response_format": {"type": "json_object"}, "temperature": 0.4, "max_tokens": 1200,
+    }
+    request = urllib.request.Request(
+        PROMO_DEEPSEEK_URL, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={"Authorization": "Bearer " + promo_deepseek_api_key(),
+                 "Content-Type": "application/json"}, method="POST",
+    )
+    opener = urllib.request.build_opener(_NoDeepSeekRedirect())
+    try:
+        with opener.open(request, timeout=90) as response:
+            response_data = json.loads(response.read(256 * 1024 + 1).decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        detail = e.read(1000).decode("utf-8", errors="replace")
+        raise RuntimeError(f"DeepSeek API 返回 HTTP {e.code}：{detail}")
+    except (urllib.error.URLError, TimeoutError) as e:
+        raise RuntimeError("无法连接 DeepSeek API：" + str(e))
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        raise RuntimeError("DeepSeek 分镜响应不是有效 JSON：" + str(e))
+    choices = response_data.get("choices") or []
+    try:
+        result = json.loads(choices[0]["message"]["content"])
+    except (IndexError, KeyError, TypeError, json.JSONDecodeError) as e:
+        raise RuntimeError("DeepSeek 未返回有效分镜内容：" + str(e))
+    fields = {}
+    for key, limit in (("label", 40), ("shot", 160), ("visual", 240), ("text", 300)):
+        value = result.get(key)
+        if not isinstance(value, str) or not value.strip() or len(value.strip()) > limit:
+            raise RuntimeError("DeepSeek 返回的分镜字段无效：" + key)
+        fields[key] = value.strip()
+    fields.update(sceneId="scene-" + uuid.uuid4().hex[:12], assetId=asset_id)
+    return fields
+
 
 def job_promo_script(job_id):
     try:
@@ -2172,27 +2247,53 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, FileNotFoundError) as e:
                 return self._json({"ok": False, "err": str(e)})
 
+        if path == "/api/promo/scene/add":
+            try:
+                job = promo_load_job(b.get("id", ""))
+                scene = promo_ai_add_scene(job, b.get("prompt", ""), b.get("assetId", ""))
+                rows = job.get("script") or promo_script(job)
+                rows.insert(max(1, len(rows) - 1), scene)
+                job["script"] = rows
+                job["baseReady"] = False
+                job["finalReady"] = False
+                job["voiceFeaturesReady"] = False
+                promo_save_job(job)
+                return self._json({"ok": True, "scene": scene, "job": job})
+            except (ValueError, FileNotFoundError) as e:
+                return self._json({"ok": False, "err": str(e)})
+
         if path == "/api/promo/script/save":
             try:
                 job = promo_load_job(b.get("id", ""))
                 rows = b.get("script") or []
                 expected = ["cover"] + [asset["id"] for asset in job["assets"]] + ["outro"]
-                if [row.get("sceneId") for row in rows] != expected:
-                    raise ValueError("文案段落与当前 Promotion 素材不匹配，请重新生成")
+                ids = [row.get("sceneId") for row in rows]
+                if not rows or ids[0] != "cover" or ids[-1] != "outro" or any(x not in ids for x in expected):
+                    raise ValueError("分镜必须保留开场、全部素材分镜和结尾")
+                if len(ids) != len(set(ids)):
+                    raise ValueError("分镜编号重复，请重新生成")
+                asset_ids = {asset["id"] for asset in job["assets"]}
                 script = []
                 for row in rows:
                     text = (row.get("text") or "").strip()
                     if not text or len(text) > 1000:
                         raise ValueError("每段旁白不能为空且不能超过 1000 个字符")
+                    scene_id = row.get("sceneId")
+                    asset_id = row.get("assetId") or (scene_id if scene_id in asset_ids else "")
+                    if scene_id not in ("cover", "outro") and asset_id not in asset_ids:
+                        raise ValueError("分镜引用的素材已不存在")
                     script.append({
-                        "sceneId": row["sceneId"],
-                        "label": (row.get("label") or "")[:80],
-                        "text": text,
+                        "sceneId": scene_id, "assetId": asset_id,
+                        "label": (row.get("label") or "")[:80], "text": text,
+                        "shot": (row.get("shot") or "")[:160],
+                        "visual": (row.get("visual") or "")[:240],
                     })
                 job["script"] = script
+                job["baseReady"] = False
                 job["finalReady"] = False
+                job["voiceFeaturesReady"] = False
                 promo_save_job(job)
-                return self._json({"ok": True})
+                return self._json({"ok": True, "job": job})
             except (ValueError, FileNotFoundError) as e:
                 return self._json({"ok": False, "err": str(e)})
 
