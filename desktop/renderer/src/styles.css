@@ -427,3 +427,40 @@ h1 { margin: 0; color: #f0f2f8; font-size: 27px; line-height: 1.4; letter-spacin
 .audio-clip-info audio{width:100%;height:32px;margin-top:3px}
 @media(max-width:1050px){.gif-layout,.audio-layout{grid-template-columns:1fr}.audio-library-list{max-height:450px}}
 @media(max-width:700px){.gif-page .concat-toolbar{align-items:flex-start}.gif-page .concat-toolbar-actions{flex-wrap:wrap}.gif-asset-grid{grid-template-columns:repeat(auto-fill,minmax(115px,1fr))}}
+
+/* Native Promotion studio */
+.promo-page{display:flex;flex-direction:column;gap:14px;min-width:0}
+.promo-projectbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.promo-projectbar label{color:var(--muted,#9aa3b5);font-size:12px}
+.promo-projectbar select{min-width:190px;flex:1}
+.promo-projectbar input{min-width:180px;flex:1}
+.promo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.promo-grid>.native-card{min-width:0}
+.promo-grid h2{margin:0 0 10px;font-size:15px}
+.promo-assets,.promo-script{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.promo-asset{display:flex;align-items:center;gap:8px;padding:9px;border:1px solid var(--line,#303744);border-radius:8px;background:var(--panel2,#242a35);min-width:0}
+.promo-asset-copy{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.promo-asset-copy strong{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.promo-asset-copy small{font-size:11px;color:var(--muted,#9aa3b5)}
+.promo-asset button{padding:5px 8px;flex:none}
+.promo-field{display:flex;flex-direction:column;gap:6px;margin:12px 0;color:var(--muted,#9aa3b5);font-size:12px}
+.promo-field textarea,.promo-script textarea{width:100%;min-height:85px;resize:vertical;background:var(--panel2,#242a35);color:var(--text,#e8eaf0);border:1px solid var(--line,#303744);border-radius:7px;padding:9px;font:inherit}
+.promo-script label{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--line,#303744);border-radius:8px}
+.promo-script label strong{font-size:12px}
+.promo-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:10px}
+.promo-actions label{display:flex;align-items:center;gap:7px;color:var(--muted,#9aa3b5);font-size:12px}
+.promo-actions select{max-width:240px}
+.promo-badges{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}
+.promo-badges span{padding:4px 8px;border-radius:6px;background:var(--panel2,#242a35);color:var(--muted,#9aa3b5);font-size:11px}
+.promo-consent{display:flex;align-items:flex-start;gap:8px;margin:12px 0;color:var(--muted,#aeb7c7);font-size:12px}
+.promo-consent input{margin-top:3px}
+.promo-video{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.promo-video video{width:100%;max-height:340px;background:#05070a;border-radius:8px}
+.promo-video a{color:#9bbcff;font-size:12px}
+.native-task-status{padding:12px;border:1px solid var(--line,#303744);border-radius:8px;background:var(--panel,#181b23)}
+.native-task-status.running{border-color:#d69d43}
+.native-task-status.error{border-color:#d65b65}
+.native-task-status.done{border-color:#398b6d}
+.native-task-status pre{max-height:190px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:9px 0 0;padding:10px;background:#0b0e13;border-radius:6px;color:#aeb7c7;font:11px/1.6 Consolas,monospace}
+.promo-page .native-upload input{display:none}
+@media(max-width:1050px){.promo-grid{grid-template-columns:1fr}}
