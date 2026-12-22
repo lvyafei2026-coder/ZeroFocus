@@ -112,6 +112,7 @@ export default function PromoStudio({ servicePort }: Props) {
     if(!job.script.length)throw new Error("请先生成初始分镜，再增加场景");
     if(!scenePrompt.trim())throw new Error("请先输入新增分镜的提示词");
     if(!sceneAssetId)throw new Error("请选择该分镜使用的素材");
+    tell("DeepSeek 正在根据提示词设计新增分镜…","running");
     const d=await post("/api/promo/scene/add",{id:job.id,prompt:scenePrompt.trim(),assetId:sceneAssetId});
     if(!d.ok)throw new Error(d.err||"新增分镜失败");
     setJob(d.job);setScenePrompt("");tell("已根据提示词新增分镜，可继续编辑镜头说明和旁白。","done");
