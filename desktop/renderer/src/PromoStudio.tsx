@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { createApi } from "./apiClient";
 
 type Asset = { id: string; name: string; kind: string; duration?: number };
 type Part = { sceneId:string; assetId?:string; label:string; text:string; shot?:string; visual?:string };
@@ -6,7 +7,8 @@ type Job = { id:string; projectName:string; description?:string; aspect?:string;
 type Props = { servicePort:number };
 
 export default function PromoStudio({ servicePort }: Props) {
-  const base = "http://127.0.0.1:" + servicePort;
+  const client = useMemo(() => createApi(servicePort), [servicePort]);
+  const base = client.base;
   const [projects,setProjects] = useState<{id:string;name:string}[]>([]);
   const [job,setJob] = useState<Job|null>(null);
   const [newName,setNewName] = useState("");
@@ -24,14 +26,8 @@ export default function PromoStudio({ servicePort }: Props) {
   const [kind,setKind] = useState("");
   const [log,setLog] = useState("");
 
-  const api = useCallback(async (path:string, options?:RequestInit) => {
-    const r = await fetch(base + path, options);
-    const type = r.headers.get("content-type") || "";
-    const data = type.includes("application/json") ? await r.json() : await r.text();
-    if (!r.ok) throw new Error(typeof data === "string" ? data : data.err || r.statusText);
-    return data;
-  },[base]);
-  const post = useCallback((path:string, body:unknown) => api(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}),[api]);
+  const api = useCallback((path:string, options?:RequestInit) => client.get(path, options),[client]);
+  const post = useCallback((path:string, body:unknown) => client.post(path, body),[client]);
   const tell = (s:string,k="") => {setStatus(s);setKind(k);};
   const loadJob = useCallback(async (id:string) => {
     const j = await api("/api/promo/job?id="+encodeURIComponent(id));
@@ -75,8 +71,8 @@ export default function PromoStudio({ servicePort }: Props) {
   const upload = async (files:FileList|null) => {
     if(!job||!files?.length)return;setBusy(true);
     try{for(const file of Array.from(files)){
-      const r=await fetch(base+"/api/promo/upload?job="+encodeURIComponent(job.id)+"&name="+encodeURIComponent(file.name),{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:file});
-      const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.err||"上传失败");
+      const d=await client.request<{ok:boolean;err?:string;asset:any}>("/api/promo/upload?job="+encodeURIComponent(job.id)+"&name="+encodeURIComponent(file.name),{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:file});
+      if(!d.ok)throw new Error(d.err||"上传失败");
       setJob(cur=>cur?{...cur,assets:[...cur.assets,d.asset],script:[],baseReady:false,finalReady:false}:cur);setSceneAssetId(cur=>cur||d.asset.id);
     }tell("素材上传完成。","done");}catch(e){tell("上传失败："+(e as Error).message,"error");}finally{setBusy(false);}
   };

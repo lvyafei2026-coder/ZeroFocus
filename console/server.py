@@ -36,6 +36,21 @@ OUT_DIR = os.path.join(ROOT, "out")          # 仅运行日志 / 渲染中间产
 EDITS_DIR = _paths.edits_dir()               # 按项目隔离的编辑数据：<safeStem>-clicks/cuts/overlays.json
 UPLOAD_DIR = _paths.images_dir()             # 覆盖图片 + 拼接封面图（user_data/images）
 
+# ---------- 视频智能处理（配音字幕 / 效果处理） ----------
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+try:
+    import media_tools as _media
+    MEDIA_OK = True
+    MEDIA_ERR = ""
+except Exception as _e:
+    _media = None
+    MEDIA_OK = False
+    MEDIA_ERR = str(_e)
+MEDIA_OUT_DIR = os.path.join(ROOT, "user_data", "media-studio")
+os.makedirs(MEDIA_OUT_DIR, exist_ok=True)
+MEDIA_VIDEO_EXT = (".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v")
+
 def safe_stem(stem):
     """把项目名转成安全文件名（空格→下划线，去掉非法字符）"""
     return re.sub(r'[\\/:*?"<>|\s]', '_', stem or "default")
@@ -151,7 +166,7 @@ def write_prompter_text(t):
         f.write(t or "")
 
 # ---------- 任务状态 ----------
-task = {"id": 0, "running": False, "phase": "", "log": "", "done": False, "error": ""}
+task = {"id": 0, "running": False, "phase": "", "log": "", "done": False, "error": "", "output": "", "cancelled": False}
 task_lock = threading.Lock()
 task_sequence = 0
 
@@ -159,7 +174,7 @@ def task_reset():
     global task_sequence
     with task_lock:
         task_sequence += 1
-        task.update(id=task_sequence, running=True, phase="准备中", log="", done=False, error="")
+        task.update(id=task_sequence, running=True, phase="准备中", log="", done=False, error="", output="", cancelled=False)
 
 def task_log(s):
     with task_lock:
@@ -172,6 +187,95 @@ def task_phase(s):
 def task_finish(error=""):
     with task_lock:
         task.update(running=False, done=not error, error=error, phase="完成" if not error else "失败")
+
+# ---------- 视频智能处理任务 ----------
+def _media_log(s):
+    task_log(s)
+
+def job_dub_subtitle(payload):
+    """配音字幕后台任务"""
+    try:
+        task_phase("生成配音")
+        video = payload.get("video", "")
+        text = payload.get("text", "").strip()
+        voice = payload.get("voice", "xiaoxiao")
+        font_size = int(payload.get("fontSize", 32) or 32)
+        rate = payload.get("rate", "+0%") or "+0%"
+        if not video or not os.path.isfile(video):
+            raise RuntimeError("找不到源视频")
+        if not text:
+            raise RuntimeError("解说文案不能为空")
+        name = safe_stem(os.path.splitext(os.path.basename(video))[0]) + "-配音字幕.mp4"
+        out = os.path.join(MEDIA_OUT_DIR, name)
+        _media.run_dub_subtitle(video, text, voice, out, cb=_media_log,
+                                font_size=font_size, rate=rate)
+        with task_lock:
+            task["output"] = out
+        task_finish()
+    except Exception as e:
+        task_finish(str(e))
+
+_audition_lock = threading.Lock()
+_audition_cache = {}
+AUDITION_TEXT = "你好，这是当前配音音色的试听效果。"
+
+
+def media_audition_file(voice_key):
+    """合成（并缓存）某个音色的试听 mp3，返回文件路径"""
+    import hashlib
+    if voice_key in _audition_cache and os.path.isfile(_audition_cache[voice_key]):
+        return _audition_cache[voice_key]
+    with _audition_lock:
+        if voice_key in _audition_cache and os.path.isfile(_audition_cache[voice_key]):
+            return _audition_cache[voice_key]
+        tag = hashlib.md5(voice_key.encode("utf-8")).hexdigest()[:10]
+        out_mp3 = os.path.join(_media.WORK, "audition_%s.mp3" % tag)
+        if not os.path.isfile(out_mp3):
+            _media.tts_sentences(AUDITION_TEXT, voice_key, out_mp3=out_mp3)
+        if not os.path.isfile(out_mp3):
+            raise RuntimeError("未生成音频文件")
+        _audition_cache[voice_key] = out_mp3
+        return out_mp3
+
+
+EFFECT_FX_NAMES = {"rise": "字幕上升", "fade": "淡入淡出", "typewriter": "打字机", "scroll": "滚动跑马灯"}
+_media_cancel = threading.Event()
+
+
+def job_effect(payload):
+    """效果处理后台任务"""
+    try:
+        task_phase("处理画面")
+        video = payload.get("video", "")
+        effect = payload.get("effect", "rise")
+        text = payload.get("text", "").strip()
+        params = payload.get("params", {}) or {}
+        if not video or not os.path.isfile(video):
+            raise RuntimeError("找不到源视频")
+        if not text:
+            raise RuntimeError("文字内容不能为空")
+        if effect not in EFFECT_FX_NAMES:
+            raise RuntimeError("不支持的效果类型")
+        # 输出名：前端可传（去掉非法字符 / 强制 .mp4），否则按「源视频-效果」自动命名
+        # 注意 safe_stem("") 会返回 "default"，所以必须先判断是否为空再清洗
+        raw_out = str(payload.get("outName") or "").strip()
+        raw_out = os.path.splitext(raw_out)[0] if raw_out.lower().endswith(".mp4") else raw_out
+        if raw_out:
+            out_name = safe_stem(raw_out) + ".mp4"
+        else:
+            out_name = safe_stem(os.path.splitext(os.path.basename(video))[0]) + "-" + EFFECT_FX_NAMES[effect] + ".mp4"
+        out = os.path.join(MEDIA_OUT_DIR, out_name)
+        os.makedirs(MEDIA_OUT_DIR, exist_ok=True)
+        task_phase("逐帧渲染文字动画")
+        _media.run_effect(video, effect, text, out, cb=_media_log, params=params)
+        with task_lock:
+            task["output"] = out
+        task_finish()
+    except Exception as e:
+        if task.get("cancelled"):
+            task_finish("已手动停止")
+        else:
+            task_finish(str(e))
 
 # ---------- 工具 ----------
 def probe(video):
@@ -479,26 +583,22 @@ def job_gensrt(stem):
         task_log(f"\n[错误] {e}")
         task_finish(str(e))
 
-# ---------- 视频拼接（独立子页面 /concat） ----------
-CONCAT_HTML = os.path.join(HERE, "concat.html")
+# ---------- 视频拼接 ----------
 CONCAT_SCRIPT = os.path.join(ROOT, "scripts", "concat_videos.py")
 THUMB_DIR = os.path.join(_paths.cache_dir(), "thumbs")
 META_CACHE_FILE = os.path.join(_paths.cache_dir(), "concat_meta.json")
 FFPROBE = _paths.ffprobe()
 
 # ---------- GIF 生成器 ----------
-GIF_HTML = os.path.join(HERE, "gif.html")
 GIF_SCRIPT = os.path.join(ROOT, "scripts", "make_gif.py")
 GIF_DIR = _paths.gif_dir()   # GIF 素材图片目录（user_data/gif）
 IMG_EXT = (".png", ".jpg", ".jpeg", ".bmp", ".webp", ".gif")
 
-# ---------- 录音 / 音频替换（独立子页面 /record） ----------
-RECORD_HTML = os.path.join(HERE, "record.html")
+# ---------- 录音 / 音频替换 ----------
 AUDIO_DIR = _paths.audio_dir()   # 录音/上传音频统一放这里（user_data/audio）
 AUDIO_EXT = (".webm", ".wav", ".mp3", ".m4a", ".aac", ".flac", ".ogg")
 PROMO_DIR = _paths.user_sub("promo")
 PROMO_JOBS_DIR = os.path.join(PROMO_DIR, "jobs")
-PROMO_HTML = os.path.join(HERE, "maker.html")
 PROMO_VOICE_SCRIPT = os.path.join(ROOT, "scripts", "promo_voice.py")
 # Electron 桌面端通过 ZEROFOCUS_PORT 注入动态端口；旧浏览器模式继续兼容 3001。
 PROMO_ORIGIN = f"http://127.0.0.1:{int(os.environ.get('ZEROFOCUS_PORT', '3001'))}"
@@ -694,7 +794,7 @@ def promo_description_preview(job):
     return (first_sentence or description)[:100]
 
 PROMO_DEEPSEEK_URL = "https://api.deepseek.com/chat/completions"
-PROMO_DEEPSEEK_MODEL = "deepseek-flash"
+PROMO_DEEPSEEK_MODEL = "deepseek-v4-flash"
 
 def promo_deepseek_api_key():
     value = _paths.CFG.get("deepseekApiKey")
@@ -1326,18 +1426,19 @@ def job_promo_final(job_id):
         task_finish(str(e))
 
 ctask = {"running": False, "phase": "", "log": "", "done": False,
-         "error": "", "pct": 0.0, "out": "", "total": 0.0}
+         "error": "", "pct": 0.0, "out": "", "total": 0.0, "cancelled": False}
 ctask_lock = threading.Lock()
-cproc = {"p": None}
+cproc = {"p": None, "cancel": False}
 
 def ctask_reset():
     with ctask_lock:
         ctask.update(running=True, phase="准备中", log="", done=False,
-                     error="", pct=0.0, out="", total=0.0)
+                     error="", pct=0.0, out="", total=0.0, cancelled=False)
 
 def ctask_log(s):
     with ctask_lock:
-        ctask["log"] = (ctask["log"] + str(s) + "\n")[-8000:]
+        stamp = datetime.datetime.now().strftime("%H:%M:%S")
+        ctask["log"] = (ctask["log"] + f"[{stamp}] " + str(s) + "\n")[-8000:]
 
 def ctask_update(**kw):
     with ctask_lock:
@@ -1488,6 +1589,7 @@ def job_concat(params):
     """后台跑 scripts/concat_videos.py，把进度写进 ctask"""
     try:
         ctask_reset()
+        cproc["cancel"] = False
         files = [os.path.join(VIDEO_DIR, f) for f in (params.get("files") or [])]
         # 封面图：前端上传后拿到的是 uploads 里的文件名，也允许直接给绝对路径
         cover = None
@@ -1576,8 +1678,15 @@ def job_concat(params):
         ctask_finish("", out)
     except Exception as e:
         cproc["p"] = None
-        ctask_log("失败：" + str(e))
-        ctask_finish(str(e))
+        if cproc.get("cancel"):
+            # 用户手动停止：不算失败，单独标记 cancelled 供前端显示「已停止」
+            ctask_log("任务已停止")
+            ctask_finish("已手动停止")
+            ctask_update(cancelled=True)
+        else:
+            ctask_log("失败：" + str(e))
+            ctask_finish(str(e))
+        cproc["cancel"] = False
     finally:
         try:
             os.remove(os.path.join(OUT_DIR, "_concat_spec.json"))
@@ -1618,9 +1727,92 @@ def list_audio_clips():
             dur = round(float(probe_media(fp).get("dur") or 0), 2)
         except Exception:
             pass
+        if dur <= 0:
+            try:
+                dur = audio_duration(fp)
+            except Exception:
+                pass
         items.append({"name": f, "size": st.st_size, "mtime": st.st_mtime, "dur": dur})
     items.sort(key=lambda x: x["mtime"], reverse=True)
     return items
+
+_pcm_cache = {}
+
+def _audio_pcm(fp):
+    """ffmpeg 解码成 8k 单声道 s16le PCM（内存缓存按 mtime/size 失效，最多留 4 条）"""
+    try:
+        st = os.stat(fp)
+    except OSError:
+        return b""
+    key = (os.path.basename(fp), int(st.st_mtime), st.st_size)
+    if key in _pcm_cache:
+        return _pcm_cache[key]
+    import tempfile as _tempfile
+    tmp = os.path.join(_tempfile.gettempdir(), "zf_pcm_%d_%d.raw" % (os.getpid(), abs(hash(key)) % 1000000))
+    try:
+        r = subprocess.run(
+            [FFMPEG, "-nostdin", "-y", "-v", "error", "-i", fp, "-ac", "1", "-ar", "8000", "-f", "s16le", tmp],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            timeout=120, creationflags=NO_WINDOW)
+        if r.returncode != 0:
+            return b""
+        with open(tmp, "rb") as f:
+            raw = f.read()
+    except Exception:
+        return b""
+    finally:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+    if len(raw) < 2:
+        return b""
+    if len(_pcm_cache) >= 4:
+        _pcm_cache.clear()
+    _pcm_cache[key] = raw
+    return raw
+
+
+def audio_waveform(fp, n=84):
+    """把 PCM 按桶取 RMS，归一化成 n 段 0~1 的波形峰值"""
+    raw = _audio_pcm(fp)
+    total = len(raw) // 2
+    if total < n:
+        return []
+    import array as _array
+    pcm = _array.array("h")
+    pcm.frombytes(raw[:total * 2])
+    rms = []
+    for i in range(n):
+        a = i * total // n
+        b = max(a + 1, (i + 1) * total // n)
+        s = 0
+        for v in pcm[a:b]:
+            s += v * v
+        rms.append((s / (b - a)) ** 0.5)
+    peak = max(rms) or 1.0
+    return [round(max(0.05, min(1.0, (v / peak) ** 0.62)), 3) for v in rms]
+
+
+_dur_cache = {}
+
+def audio_duration(fp):
+    """按解码后的 PCM 采样数算时长（MediaRecorder webm 没有 duration 头，ffprobe 读不出来）"""
+    try:
+        st = os.stat(fp)
+        key = (os.path.basename(fp), int(st.st_mtime), st.st_size)
+        if key in _dur_cache:
+            return _dur_cache[key]
+    except OSError:
+        return 0.0
+    raw = _audio_pcm(fp)
+    dur = round(len(raw) / 2 / 8000.0, 2) if raw else 0.0
+    if dur > 0:
+        if len(_dur_cache) > 512:
+            _dur_cache.clear()
+        _dur_cache[key] = dur
+    return dur
+
 
 def load_audio_choice(stem):
     """读某项目选中的音频文件名；空字符串=用视频原声"""
@@ -1829,29 +2021,147 @@ class Handler(BaseHTTPRequestHandler):
         from urllib.parse import urlparse, parse_qs
         u = urlparse(self.path); path = u.path; q = parse_qs(u.query)
 
-        if path in ("/", "/index.html"):
-            body = open(os.path.join(HERE, "index.html"), "rb").read()
-            return self._send(200, body, "text/html; charset=utf-8")
+        # ---- 视频智能处理 ----
+        if path == "/api/media/status":
+            voices = [
+                {"key": "xiaoxiao", "name": "晓晓（女声·温柔）"},
+                {"key": "xiaoyi", "name": "晓伊（女声）"},
+                {"key": "yunxi", "name": "云希（男声·年轻）"},
+                {"key": "yunjian", "name": "云健（男声·沉稳）"},
+                {"key": "yunyang", "name": "云扬（男声·播报）"},
+            ]
+            # 本机装了 Voicebox 且正在运行：把里面的音色档案（预设/克隆/设计）并进可选音色
+            voicebox_ok = False
+            try:
+                import voicebox_client
+                if voicebox_client.available():
+                    voicebox_ok = True
+                    for p in voicebox_client.list_profiles():
+                        voices.append({"key": "vb:" + p["id"], "name": "%s（Voicebox 本机）" % p["name"], "local": True})
+            except Exception:
+                voicebox_ok = False
+            try:
+                ffmpeg_ok = bool(FFMPEG and os.path.exists(FFMPEG))
+            except Exception:
+                ffmpeg_ok = False
+            return self._json({"ok": MEDIA_OK, "err": MEDIA_ERR,
+                               "ffmpegOK": ffmpeg_ok,
+                               "ai": promo_ai_status(),
+                               "videoDir": VIDEO_DIR,
+                               "outputDir": MEDIA_OUT_DIR,
+                               "voicebox": voicebox_ok,
+                               "voices": voices})
 
-        if path == "/theme.css":
-            body = open(os.path.join(HERE, "theme.css"), "rb").read()
-            return self._send(200, body, "text/css; charset=utf-8")
+        if path == "/api/media/videos":
+            out = []
+            try:
+                for fp in glob.glob(os.path.join(VIDEO_DIR, "*")):
+                    if not os.path.isfile(fp) or not fp.lower().endswith(MEDIA_VIDEO_EXT):
+                        continue
+                    out.append({"name": os.path.basename(fp), "path": fp,
+                                "size": os.path.getsize(fp),
+                                "mtime": os.path.getmtime(fp)})
+                for fp in glob.glob(os.path.join(MEDIA_OUT_DIR, "*.mp4")):
+                    if not os.path.isfile(fp):
+                        continue
+                    out.append({"name": os.path.basename(fp), "path": fp,
+                                "size": os.path.getsize(fp),
+                                "mtime": os.path.getmtime(fp), "output": True})
+            except Exception as e:
+                return self._json({"ok": False, "err": str(e), "videos": []})
+            out.sort(key=lambda x: x["mtime"], reverse=True)
+            return self._json({"ok": True, "videos": out})
 
-        if path in ("/concat", "/concat.html"):
-            body = open(CONCAT_HTML, "rb").read()
-            return self._send(200, body, "text/html; charset=utf-8")
+        if path == "/api/media/effect-videos":
+            # 特效处理页素材列表：视频目录 + 媒体输出目录（成品），带真实探测信息（失败则跳过，不让整页挂掉）
+            out = []
+            try:
+                for fp in glob.glob(os.path.join(VIDEO_DIR, "*")):
+                    if not os.path.isfile(fp) or not fp.lower().endswith(MEDIA_VIDEO_EXT):
+                        continue
+                    try:
+                        info = probe_media(fp)
+                    except Exception:
+                        continue
+                    out.append({"name": os.path.basename(fp), "path": fp, "dir": "video",
+                                "size": info["size"], "mtime": info["mtime"],
+                                "w": info["w"], "h": info["h"], "dur": info["dur"],
+                                "fps": info["fps"], "audio": bool(info["audio"])})
+                for fp in glob.glob(os.path.join(MEDIA_OUT_DIR, "*.mp4")):
+                    if not os.path.isfile(fp):
+                        continue
+                    try:
+                        info = probe_media(fp)
+                    except Exception:
+                        continue
+                    out.append({"name": os.path.basename(fp), "path": fp, "dir": "output",
+                                "size": info["size"], "mtime": info["mtime"],
+                                "w": info["w"], "h": info["h"], "dur": info["dur"],
+                                "fps": info["fps"], "audio": bool(info["audio"]), "output": True})
+            except Exception as e:
+                return self._json({"ok": False, "err": str(e), "videos": []})
+            out.sort(key=lambda x: x["mtime"], reverse=True)
+            return self._json({"ok": True, "videos": out})
 
-        if path in ("/gif", "/gif.html"):
-            body = open(GIF_HTML, "rb").read()
-            return self._send(200, body, "text/html; charset=utf-8")
+        if path == "/api/media/probe":
+            fp = q.get("path", [""])[0]
+            if not fp or not os.path.isfile(fp):
+                return self._json({"ok": False, "err": "视频不存在"})
+            try:
+                meta = _media.probe_meta(fp)
+                meta["size"] = os.path.getsize(fp)
+                return self._json({"ok": True, "meta": meta})
+            except Exception as e:
+                return self._json({"ok": False, "err": str(e)})
 
-        if path in ("/record", "/record.html"):
-            body = open(RECORD_HTML, "rb").read()
-            return self._send(200, body, "text/html; charset=utf-8")
+        if path == "/api/media/audition":
+            # 音色试听：按 voice key 合成一句示例并缓存成 mp3
+            if not MEDIA_OK:
+                return self._send(503, "处理引擎未就绪：" + MEDIA_ERR, "text/plain; charset=utf-8")
+            voice_key = (q.get("voice", ["xiaoxiao"])[0] or "xiaoxiao").strip()
+            try:
+                fp = media_audition_file(voice_key)
+                return self._send(200, open(fp, "rb").read(), "audio/mpeg",
+                                  extra={"Cache-Control": "no-cache"})
+            except Exception as e:
+                return self._send(500, "试听生成失败：" + str(e), "text/plain; charset=utf-8")
 
-        if path in ("/maker", "/maker.html"):
-            body = open(PROMO_HTML, "rb").read()
-            return self._send(200, body, "text/html; charset=utf-8")
+        if path == "/api/media/thumb":
+            fp = q.get("path", [""])[0]
+            if not fp or not os.path.isfile(fp):
+                return self._send(404, "no file", "text/plain; charset=utf-8")
+            allowed = os.path.realpath(MEDIA_OUT_DIR) + os.sep
+            allowed_v = os.path.realpath(VIDEO_DIR) + os.sep
+            real = os.path.realpath(fp)
+            if not (real.startswith(allowed) or real.startswith(allowed_v)):
+                return self._send(403, "禁止访问", "text/plain; charset=utf-8")
+            jpg = thumb_for(real)
+            if not jpg:
+                return self._send(404, "no thumb", "text/plain; charset=utf-8")
+            return self._send(200, open(jpg, "rb").read(), "image/jpeg")
+
+        if path in ("/api/media/output", "/api/media/download"):
+            fp = q.get("path", [""])[0]
+            if not fp or not os.path.isfile(fp):
+                return self._send(404, "文件不存在", "text/plain; charset=utf-8")
+            # 只允许访问媒体输出目录或视频目录，防目录穿越
+            allowed = os.path.realpath(MEDIA_OUT_DIR) + os.sep
+            allowed_v = os.path.realpath(VIDEO_DIR) + os.sep
+            real = os.path.realpath(fp)
+            if not (real.startswith(allowed) or real.startswith(allowed_v)):
+                return self._send(403, "禁止访问", "text/plain; charset=utf-8")
+            if path == "/api/media/download":
+                fname = urllib.parse.quote(os.path.basename(real), safe="")
+                self.send_response(200)
+                self.send_header("Content-Type", "video/mp4")
+                self.send_header("Content-Disposition", f"attachment; filename*=UTF-8''{fname}")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                body = open(real, "rb").read()
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            return self._serve_file_range(real, ctype="video/mp4")
 
         if path == "/api/promo/voice/status":
             python, models = promo_voice_setup()
@@ -1922,6 +2232,16 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/audio/list":
             return self._json({"clips": list_audio_clips(), "dir": AUDIO_DIR})
+
+        if path == "/api/audio/wave":
+            name = q.get("name", [None])[0]
+            if not name:
+                return self._json({"ok": False, "err": "no name", "bars": []})
+            fp = os.path.join(AUDIO_DIR, os.path.basename(name))
+            if not os.path.exists(fp):
+                return self._json({"ok": False, "err": "no file", "bars": []})
+            bars = audio_waveform(fp, 84)
+            return self._json({"ok": bool(bars), "bars": bars})
 
         if path == "/api/audio/file":
             name = q.get("name", [None])[0]
@@ -2050,6 +2370,19 @@ class Handler(BaseHTTPRequestHandler):
             if not os.path.exists(fp): return self._send(404, "no file")
             return self._serve_file_range(fp)
 
+        if path == "/api/final":
+            # 下载成片：以附件形式返回 项目-成片.mp4
+            stem = q.get("stem", [None])[0]
+            proj = next((p for p in discover_projects() if p["stem"] == stem), None)
+            if not proj: return self._send(404, "no project", "text/plain; charset=utf-8")
+            fp = proj["final"]
+            if not os.path.exists(fp): return self._send(404, "no final", "text/plain; charset=utf-8")
+            fname = os.path.basename(fp)
+            disp = "attachment; filename=\"final.mp4\"; filename*=UTF-8''" + urllib.parse.quote(fname)
+            with open(fp, "rb") as f:
+                data = f.read()
+            return self._send(200, data, "video/mp4", {"Content-Disposition": disp})
+
         if path == "/api/image":
             name = q.get("name", [None])[0]
             if not name: return self._send(404, "no name")
@@ -2106,6 +2439,107 @@ class Handler(BaseHTTPRequestHandler):
         b = self._body()
         if path.startswith("/api/promo/") and path != "/api/promo/create" and task["running"]:
             return self._json({"ok": False, "err": "已有视频任务正在运行"})
+
+        # ---- 视频智能处理 ----
+        if path == "/api/media/upload":
+            if not MEDIA_OK:
+                return self._json({"ok": False, "err": "处理引擎未就绪：" + MEDIA_ERR})
+            data = b.get("data", "")
+            name = b.get("name", "")
+            if not data:
+                return self._json({"ok": False, "err": "空文件"})
+            if "," in data and data.strip().startswith("data:"):
+                data = data.split(",", 1)[1]
+            try:
+                raw = base64.b64decode(data)
+            except Exception as e:
+                return self._json({"ok": False, "err": "解码失败：" + str(e)})
+            ext = os.path.splitext(name)[1].lower()
+            if ext not in MEDIA_VIDEO_EXT:
+                ext = ".mp4"
+            base_name = re.sub(r'[\\/:*?"<>|\s]', "_", os.path.splitext(name)[0]) or "video"
+            fname = f"{base_name}_{int(time.time()*1000)}{ext}"
+            fp = os.path.join(VIDEO_DIR, fname)
+            try:
+                os.makedirs(VIDEO_DIR, exist_ok=True)
+                open(fp, "wb").write(raw)
+            except Exception as e:
+                return self._json({"ok": False, "err": "保存失败：" + str(e)})
+            return self._json({"ok": True, "path": fp, "name": fname, "size": len(raw)})
+
+        if path == "/api/media/delete":
+            fp = (b.get("path") or "").strip()
+            if not fp:
+                return self._json({"ok": False, "err": "缺少文件路径"})
+            with task_lock:
+                if task["running"]:
+                    return self._json({"ok": False, "err": "任务进行中，暂不能删除素材"})
+            allowed = os.path.realpath(MEDIA_OUT_DIR) + os.sep
+            allowed_v = os.path.realpath(VIDEO_DIR) + os.sep
+            real = os.path.realpath(fp)
+            if not (real.startswith(allowed) or real.startswith(allowed_v)):
+                return self._json({"ok": False, "err": "只能删除视频目录或输出目录里的文件"})
+            if not os.path.isfile(real):
+                return self._json({"ok": False, "err": "文件不存在"})
+            try:
+                os.remove(real)
+            except Exception as e:
+                return self._json({"ok": False, "err": "删除失败：" + str(e)})
+            return self._json({"ok": True})
+
+        if path == "/api/media/script":
+            # DeepSeek 生成解说文案
+            if not MEDIA_OK:
+                return self._json({"ok": False, "err": "处理引擎未就绪：" + MEDIA_ERR})
+            desc = b.get("description", "").strip()
+            video = b.get("video", "")
+            if not desc:
+                return self._json({"ok": False, "err": "请填写视频内容描述"})
+            try:
+                api_key = promo_deepseek_api_key()
+            except Exception as e:
+                return self._json({"ok": False, "err": str(e)})
+            dur = 30.0
+            try:
+                if video and os.path.isfile(video):
+                    dur = _media.probe_duration(video)
+            except Exception:
+                pass
+            try:
+                result = _media.generate_script(desc, dur, api_key,
+                                                model=PROMO_DEEPSEEK_MODEL, cb=_media_log)
+                return self._json({"ok": True, **result})
+            except Exception as e:
+                return self._json({"ok": False, "err": str(e)})
+
+        if path == "/api/task/cancel":
+            # 目前只有特效处理支持随时取消；其它后台任务没有可打断的子进程，返回明确说明
+            with task_lock:
+                running = task["running"]
+                phase = task["phase"]
+            if not running:
+                return self._json({"ok": False, "err": "没有正在运行的任务"})
+            # 取消标记 + 终止特效渲染子进程（job_effect 跑在独立线程里，子进程在 media_tools 里逐帧检查）
+            _media_cancel.set()
+            try:
+                _media.cancel_current()
+            except Exception:
+                pass
+            with task_lock:
+                task["cancelled"] = True
+            return self._json({"ok": True, "phase": phase})
+
+        if path in ("/api/media/dub", "/api/media/effect"):
+            if not MEDIA_OK:
+                return self._json({"ok": False, "err": "处理引擎未就绪：" + MEDIA_ERR})
+            if task["running"]:
+                return self._json({"ok": False, "err": "已有任务正在运行，请稍候"})
+            task_reset()
+            _media_cancel.clear()
+            target = job_dub_subtitle if path == "/api/media/dub" else job_effect
+            tid = task["id"]
+            threading.Thread(target=target, args=(b,), daemon=True).start()
+            return self._json({"ok": True, "started": True, "id": tid})
 
         if path == "/api/promo/create":
             try:
@@ -2462,6 +2896,11 @@ class Handler(BaseHTTPRequestHandler):
                 dur = round(float(probe_media(fp).get("dur") or 0), 2)
             except Exception:
                 pass
+            if dur <= 0:
+                try:
+                    dur = audio_duration(fp)
+                except Exception:
+                    pass
             return self._json({"ok": True, "name": fname, "dur": dur,
                                "url": "/api/audio/file?name=" + fname})
 
@@ -2579,6 +3018,10 @@ class Handler(BaseHTTPRequestHandler):
             with ctask_lock:
                 if ctask["running"]:
                     return self._json({"ok": False, "err": "已有拼接任务在跑"})
+                # 同步先置 running，避免启动线程前的竞态：前端紧接着轮询会读到上一轮已完成的旧状态
+                ctask.update(running=True, phase="准备中", log="", done=False,
+                             error="", pct=0.0, out="", total=0.0, cancelled=False)
+            cproc["cancel"] = False
             threading.Thread(target=job_concat, args=(b,), daemon=True).start()
             return self._json({"ok": True})
 
@@ -2586,6 +3029,7 @@ class Handler(BaseHTTPRequestHandler):
             p = cproc.get("p")
             if p and p.poll() is None:
                 try:
+                    cproc["cancel"] = True
                     p.terminate()
                     return self._json({"ok": True})
                 except Exception as e:
@@ -2620,7 +3064,6 @@ if __name__ == "__main__":
         print(f"操作台已启动：http://localhost:{port}")
         print(f"项目目录：{VIDEO_DIR}")
         _log_line(f"启动 pid={os.getpid()} python={sys.executable}")
-        spawn_prompter()          # 服务起来就把底部提词条一起叫出来
         srv.serve_forever()
     except Exception:
         import traceback

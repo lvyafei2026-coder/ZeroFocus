@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, Menu, session } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } = require("electron");
 const { spawn, execFile } = require("node:child_process");
 const net = require("node:net");
 const path = require("node:path");
@@ -172,24 +172,6 @@ function createWindow() {
   }
 }
 
-function openLegacyWorkbench() {
-  const legacyWindow = new BrowserWindow({
-    width: 1440,
-    height: 920,
-    minWidth: 1080,
-    minHeight: 720,
-    title: "ZeroFocus · 旧版工作台",
-    backgroundColor: "#171717",
-    autoHideMenuBar: true,
-    webPreferences: {
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-    },
-  });
-  legacyWindow.loadURL(`http://127.0.0.1:${servicePort}/`);
-}
-
 ipcMain.handle("desktop:get-info", () => ({
   version: app.getVersion(),
   platform: process.platform,
@@ -197,9 +179,23 @@ ipcMain.handle("desktop:get-info", () => ({
   packaged: app.isPackaged,
 }));
 
-ipcMain.handle("desktop:open-legacy", () => {
-  openLegacyWorkbench();
-  return true;
+// 在系统文件管理器中定位文件（例如拼接完成的成片）；传入目录则直接打开目录
+ipcMain.handle("desktop:open-path", async (_event, target) => {
+  try {
+    if (typeof target !== "string" || !target.trim()) return { ok: false, err: "路径为空" };
+    if (fs.existsSync(target)) {
+      const stat = fs.statSync(target);
+      if (stat.isFile()) {
+        shell.showItemInFolder(target);
+        return { ok: true };
+      }
+      const err = await shell.openPath(target);
+      return err ? { ok: false, err } : { ok: true };
+    }
+    return { ok: false, err: "文件不存在" };
+  } catch (error) {
+    return { ok: false, err: String(error && error.message ? error.message : error) };
+  }
 });
 
 app.on("second-instance", () => {

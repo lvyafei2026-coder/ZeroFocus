@@ -37,10 +37,7 @@ button:focus-visible { outline: 2px solid #aabaff; outline-offset: 2px; }
 .nav-icon { display: grid; place-items: center; width: 20px; height: 20px; color: #929eb9; }
 .nav-item.active .nav-icon { color: #b8c5ff; }
 .nav-item span:nth-child(2) { flex: 1; }
-.external-mark { color: #727c90; font-size: 13px; }
 .sidebar-bottom { margin-top: auto; }
-.utility-label { margin: 0 0 6px; }
-.utility-item { margin-bottom: 14px; }
 .service-state { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 9px 11px; background: #ffffff05; border: 1px solid var(--line); border-radius: 6px; }
 .state-dot, .large-status-dot, .status-indicator { display: inline-block; width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: #6fd6a4; box-shadow: 0 0 9px #6fd6a455; }
 .service-copy { min-width: 0; flex: 1; }
@@ -91,9 +88,6 @@ h1 { margin: 0; color: #f0f2f8; font-size: 27px; line-height: 1.4; letter-spacin
 .side-divider { height: 1px; margin: 16px 0 10px; background: var(--line); }
 .side-info-row { display: flex; justify-content: space-between; padding: 7px 1px; color: #8991a1; font-size: 9px; }
 .side-info-row strong { color: #c4cad7; font-size: 9px; font-weight: 550; }
-.side-tip { display: flex; gap: 9px; margin-top: 13px; padding: 10px; background: #8298ff0d; border: 1px solid #8298ff18; border-radius: 5px; }
-.tip-icon { color: #a8b8ff; }
-.side-tip p { margin: 0; color: #929bb0; font-size: 9px; line-height: 1.7; }
 .workspace-footer { display: flex; justify-content: space-between; padding: 12px 38px 14px; color: #60697a; font-size: 8px; border-top: 1px solid #ffffff08; }
 .tool-workspace { display: flex; flex-direction: column; }
 .tool-topline { display: flex; align-items: center; justify-content: space-between; padding: 7px 2px 22px; }
@@ -142,14 +136,6 @@ h1 { margin: 0; color: #f0f2f8; font-size: 27px; line-height: 1.4; letter-spacin
   min-height: 0;
   padding: 0;
   overflow: hidden;
-}
-.legacy-tool-frame {
-  display: block;
-  width: 100%;
-  height: calc(100vh - 94px);
-  min-height: 680px;
-  border: 0;
-  background: #0f1116;
 }
 .tool-frame-loading {
   display: grid;
@@ -375,8 +361,9 @@ h1 { margin: 0; color: #f0f2f8; font-size: 27px; line-height: 1.4; letter-spacin
 .concat-error{font-size:11px;color:#ff9292}
 .concat-result{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;padding:11px;border:1px solid rgba(55,201,139,.25);background:rgba(55,201,139,.06);border-radius:8px;font-size:11px}
 .concat-result div{display:flex;gap:12px;flex:none}
-.concat-result a{color:#9bbcff;text-decoration:none}
-.concat-result a:hover{text-decoration:underline}
+.concat-result a,.concat-result .concat-link{color:#9bbcff;text-decoration:none}
+.concat-result a:hover,.concat-result .concat-link:hover{text-decoration:underline}
+.concat-result .concat-link{padding:0;border:0;background:none;font:inherit;cursor:pointer}
 @media(max-width:1100px){.concat-layout{grid-template-columns:minmax(250px,.8fr) minmax(400px,1.2fr)}.concat-page{padding:20px}.concat-sequence-row select{width:100px}}
 @media(max-width:850px){.concat-layout{grid-template-columns:1fr}.concat-library{max-height:380px}.concat-toolbar{align-items:flex-start}.concat-sequence-row select{width:120px}}
 @media(max-width:560px){.concat-toolbar{flex-direction:column}.concat-settings-grid{grid-template-columns:1fr}.concat-output-name{grid-column:auto}.concat-sequence-row{gap:5px}.concat-sequence-row img{width:42px}.concat-sequence-row select{width:86px}.concat-result{align-items:flex-start;flex-direction:column}}
@@ -695,7 +682,7 @@ h1 { margin: 0; color: #f0f2f8; font-size: 27px; line-height: 1.4; letter-spacin
 .promo-page textarea::placeholder {
   color: #697386;
 }
-.promo-page button,
+.promo-page button:not(.ms-effect):not(.ms-config-toggle),
 .promo-page .native-upload {
   display: inline-flex;
   align-items: center;
@@ -711,16 +698,16 @@ h1 { margin: 0; color: #f0f2f8; font-size: 27px; line-height: 1.4; letter-spacin
   font-weight: 550;
   transition: background .15s ease, border-color .15s ease, transform .15s ease;
 }
-.promo-page button:hover:not(:disabled),
+.promo-page button:not(.ms-effect):not(.ms-config-toggle):hover:not(:disabled),
 .promo-page .native-upload:hover {
   color: #f0f3ff;
   background: #303a50;
   border-color: rgba(157,176,255,.42);
 }
-.promo-page button:active:not(:disabled) {
+.promo-page button:not(.ms-effect):not(.ms-config-toggle):active:not(:disabled) {
   transform: translateY(1px);
 }
-.promo-page button:disabled {
+.promo-page button:not(.ms-effect):not(.ms-config-toggle):disabled {
   color: #626b7c;
   background: #20242d;
   border-color: rgba(220,228,255,.06);
@@ -855,3 +842,203 @@ h1 { margin: 0; color: #f0f2f8; font-size: 27px; line-height: 1.4; letter-spacin
   .promo-scene-image,.promo-scene-video { max-height:240px; }
   .promo-add-scene-controls { grid-template-columns:minmax(0,1fr); }
 }
+
+/* ===== 视频智能处理（配音字幕 / 效果处理） ===== */
+.ms-effect-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin:6px 0 14px; }
+.ms-effect { display:flex; flex-direction:column; gap:4px; align-items:flex-start; text-align:left; padding:11px 12px; background:var(--panel2,#242a35); border:1px solid var(--line,#303744); border-radius:8px; cursor:pointer; transition:border-color .15s,background .15s; }
+.ms-effect:hover { border-color:#819aff80; }
+.ms-effect.active { background:rgba(130,154,255,.12); border-color:#819aff; }
+.ms-effect strong { color:var(--text,#e8eaf0); font-size:13px; }
+.ms-effect small { color:var(--muted,#9aa3b5); font-size:10px; line-height:1.5; }
+.ms-params { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px 16px; }
+.ms-params .promo-field { margin:8px 0; }
+.ms-check { display:flex; align-items:center; gap:8px; margin:12px 0 6px; color:#cfd6e6; font-size:12px; cursor:pointer; }
+.ms-check input { accent-color:#819aff; }
+@media(max-width:1120px) { .ms-effect-list,.ms-params { grid-template-columns:minmax(0,1fr); } }
+
+/* ===== 侧栏菜单分组 ===== */
+.sidebar { overflow-y: auto; scrollbar-width: thin; }
+.sidebar .nav-group + .nav-group { margin-top: 11px; padding-top: 11px; border-top: 1px solid rgba(255,255,255,.07); }
+.nav-label-group { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.nav-label-hint { color: #5f6878; font-size: 11px; font-weight: 500; letter-spacing: 0; }
+
+/* ===== 视频目录 / 配置说明 ===== */
+.ms-dir-info { display:flex; align-items:center; gap:9px; flex-wrap:wrap; margin-top:12px; padding:9px 11px; background:var(--panel2,#242a35); border:1px solid var(--line,#303744); border-radius:7px; }
+.ms-dir-label { flex:0 0 auto; color:#9bbcff; font-size:11px; font-weight:650; }
+.ms-dir-path { flex:1 1 260px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#d7deef; font:12px/1.5 Consolas,monospace; }
+.ms-dir-hint { flex:0 0 auto; color:var(--muted,#9aa3b5); font-size:11px; }
+.ms-config-card { padding:0; overflow:hidden; }
+.ms-config-toggle { width:100%; padding:12px 14px; text-align:left; color:#aab6d2; background:none; border:none; font-size:12px; font-weight:650; cursor:pointer; }
+.ms-config-toggle:hover { color:#d7deef; }
+.ms-config-body { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; padding:2px 14px 16px; }
+.ms-config-block h3 { margin:0 0 8px; color:#dce3f6; font-size:13px; }
+.ms-config-block p { margin:0 0 8px; color:var(--muted,#9aa3b5); font-size:12px; line-height:1.65; }
+.ms-config-block ul { margin:0 0 8px; padding-left:18px; color:var(--muted,#9aa3b5); font-size:12px; line-height:1.8; }
+.ms-config-block code { color:#c7d3f5; background:rgba(130,154,255,.1); padding:1px 5px; border-radius:4px; font:11px/1.5 Consolas,monospace; word-break:break-all; }
+.ms-config-block pre { margin:0 0 8px; padding:9px 11px; background:#0b0e13; border-radius:6px; color:#aeb7c7; font:12px/1.6 Consolas,monospace; overflow-x:auto; }
+.ms-config-note { color:#7e8799 !important; font-size:11px !important; }
+.ms-ok { color:#5dc9a0; }
+.ms-warn { color:#d6a354; }
+@media(max-width:1120px) { .ms-config-body { grid-template-columns:minmax(0,1fr); } }
+
+/* ===== 统一控件样式：下拉框 / 输入框 / 操作按钮（对齐「配音设置」参考样式）===== */
+.tool-workspace-live select,
+.tool-workspace-live textarea,
+.tool-workspace-live input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]) {
+  color: #e5e9f2;
+  background-color: #11151d;
+  border: 1px solid rgba(220,228,255,.13);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  outline: none;
+}
+.tool-workspace-live textarea { font-weight: 500; line-height: 1.65; padding: 8px 10px; }
+.tool-workspace-live select,
+.tool-workspace-live input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]) {
+  min-height: 36px;
+  padding: 8px 10px;
+}
+.tool-workspace-live select option { color: #e5e9f2; background: #11151d; }
+.tool-workspace-live select:focus,
+.tool-workspace-live input:focus,
+.tool-workspace-live textarea:focus {
+  border-color: #8297e8;
+  box-shadow: 0 0 0 2px rgba(130,151,232,.13);
+}
+.tool-workspace-live select:disabled,
+.tool-workspace-live input:disabled,
+.tool-workspace-live textarea:disabled { opacity: .55; }
+.tool-workspace-live input::placeholder,
+.tool-workspace-live textarea::placeholder { color: #697386; }
+
+/* 拼接 / GIF 页：输入框撑满栅格列，避免默认宽度参差不齐 */
+.tool-workspace-live .concat-settings-grid input:not([type="range"]):not([type="checkbox"]):not([type="file"]),
+.tool-workspace-live .concat-cover-settings input:not([type="range"]):not([type="checkbox"]):not([type="file"]),
+.tool-workspace-live .concat-output-name input { width: 100%; }
+
+/* 视频剪辑页的高密度输入框保留紧凑高度，只统一配色与字重 */
+.tool-workspace-live .native-cue-times input { min-height: 24px; height: 24px; padding: 0 5px; }
+.tool-workspace-live .native-tool-controls input[type="number"] { min-height: 29px; height: 29px; padding: 0 7px; }
+
+/* 操作按钮：默认 / 悬停 / 按下 / 禁用 */
+.tool-workspace-live .native-button,
+.tool-workspace-live .native-quiet-button,
+.tool-workspace-live .native-save-button,
+.tool-workspace-live .native-record-button,
+.tool-workspace-live .promo-page button:not(.ms-effect):not(.ms-config-toggle) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 7px 12px;
+  color: #cbd3e4;
+  background: #252c3a;
+  border: 1px solid rgba(220,228,255,.12);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  transition: background .15s ease, border-color .15s ease, color .15s ease, transform .15s ease;
+}
+.tool-workspace-live .native-button:hover:not(:disabled),
+.tool-workspace-live .native-quiet-button:hover:not(:disabled),
+.tool-workspace-live .native-save-button:hover:not(:disabled),
+.tool-workspace-live .native-record-button:hover:not(:disabled),
+.tool-workspace-live .promo-page button:not(.ms-effect):not(.ms-config-toggle):hover:not(:disabled) {
+  color: #f0f3ff;
+  background: #303a50;
+  border-color: rgba(157,176,255,.42);
+}
+.tool-workspace-live .native-button:active:not(:disabled),
+.tool-workspace-live .native-quiet-button:active:not(:disabled),
+.tool-workspace-live .native-save-button:active:not(:disabled),
+.tool-workspace-live .native-record-button:active:not(:disabled),
+.tool-workspace-live .promo-page button:not(.ms-effect):not(.ms-config-toggle):active:not(:disabled) {
+  transform: translateY(1px);
+}
+.tool-workspace-live .native-button:disabled,
+.tool-workspace-live .native-quiet-button:disabled,
+.tool-workspace-live .native-save-button:disabled,
+.tool-workspace-live .native-record-button:disabled,
+.tool-workspace-live .promo-page button:not(.ms-effect):not(.ms-config-toggle):disabled {
+  color: #626b7c;
+  background: #20242d;
+  border-color: rgba(220,228,255,.06);
+  opacity: .72;
+  cursor: not-allowed;
+}
+/* 主按钮：淡紫渐变（与参考图一致），禁用时仅降低透明度 */
+.tool-workspace-live .native-button.primary,
+.tool-workspace-live .promo-page button.primary:not(.ms-effect):not(.ms-config-toggle) {
+  color: #101522;
+  background: linear-gradient(135deg, #bdc9ff, #8fa5f4);
+  border-color: #9eafff;
+  font-weight: 700;
+}
+.tool-workspace-live .native-button.primary:hover:not(:disabled),
+.tool-workspace-live .promo-page button.primary:not(.ms-effect):not(.ms-config-toggle):hover:not(:disabled) {
+  color: #0d1220;
+  background: #d0d9ff;
+  border-color: #b9c6ff;
+}
+/* 危险 / 录音按钮：红色系 */
+.tool-workspace-live .native-button.danger,
+.tool-workspace-live .native-record-button {
+  color: #ff9b9b;
+  background: rgba(255,107,107,.12);
+  border-color: rgba(255,107,107,.38);
+}
+.tool-workspace-live .native-button.danger:hover:not(:disabled),
+.tool-workspace-live .native-record-button:hover:not(:disabled) {
+  color: #ffd4d4;
+  background: rgba(255,107,107,.2);
+  border-color: rgba(255,107,107,.6);
+}
+.tool-workspace-live .native-record-button.is-recording {
+  color: #fff;
+  background: #b83d48;
+  border-color: #ed7881;
+}
+/* 保存按钮：同尺寸的蓝色强调次级按钮 */
+.tool-workspace-live .native-save-button {
+  color: #e4eaff;
+  background: #394565;
+  border-color: #6275a7;
+}
+.tool-workspace-live .native-save-button:hover:not(:disabled) {
+  color: #fff;
+  background: #465579;
+  border-color: #7b8fc4;
+}
+/* 筛选标签与文字按钮：统一字号 / 字重 */
+.tool-workspace-live .concat-filters button { font-size: 12px; font-weight: 600; }
+.tool-workspace-live .native-text-button { font-size: 12px; font-weight: 600; }
+/* 效果卡片、配置折叠条恢复自身形态（不被通用按钮样式误伤） */
+.tool-workspace-live .ms-effect:disabled { opacity: .55; cursor: not-allowed; }
+
+/* ===== 面板标题字号/字重统一：对齐参考卡片「1. 选择视频」===== */
+.tool-workspace-live .native-panel-heading h2,
+.tool-workspace-live .native-panel-heading strong {
+  color: #e9edf7;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+.tool-workspace-live .native-kicker {
+  color: #8796c2;
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 1.6px;
+}
+.tool-workspace-live .native-panel-heading small,
+.tool-workspace-live .native-panel-heading > span:not([class]) {
+  color: #929bad;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.7;
+}
+.tool-workspace-live .native-muted { color: #929bad; font-size: 11px; }

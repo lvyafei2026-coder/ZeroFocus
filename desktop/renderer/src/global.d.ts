@@ -9,7 +9,7 @@ declare global {
         servicePort: number;
         packaged: boolean;
       }>;
-      openLegacyWorkbench: () => Promise<boolean>;
+      openPath?: (target: string) => Promise<{ ok: boolean; err?: string }>;
     };
   }
 }
