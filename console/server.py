@@ -2250,6 +2250,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/promo/scene/add":
             try:
                 job = promo_load_job(b.get("id", ""))
+                if not job.get("script"):
+                    raise ValueError("请先生成初始分镜，再增加场景")
                 scene = promo_ai_add_scene(job, b.get("prompt", ""), b.get("assetId", ""))
                 rows = job.get("script") or promo_script(job)
                 rows.insert(max(1, len(rows) - 1), scene)
