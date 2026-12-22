@@ -830,3 +830,28 @@ h1 { margin: 0; color: #f0f2f8; font-size: 27px; line-height: 1.4; letter-spacin
   .promo-page { padding: 22px 20px 26px; }
   .promo-page .promo-projectbar { align-items: stretch; }
 }
+
+
+/* Promotion storyboard cards and scene-level preview/editor. */
+.promo-storyboard { min-width: 0; }
+.promo-storyboard-toolbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin: 12px 0; }
+.promo-scene-list { display:flex; flex-direction:column; gap:10px; min-width:0; }
+.promo-scene-card { min-width:0; padding:12px; background:#141923; border:1px solid rgba(220,228,255,.10); border-radius:9px; }
+.promo-scene-heading { display:flex; align-items:center; gap:9px; min-width:0; margin-bottom:10px; }
+.promo-scene-number { display:grid; place-items:center; width:27px; height:27px; flex:0 0 27px; color:#b9c6ff; background:rgba(130,154,255,.13); border:1px solid rgba(130,154,255,.2); border-radius:7px; font-size:11px; font-weight:700; }
+.promo-scene-heading input { min-width:0; flex:1; font-weight:650; }
+.promo-scene-kind { flex:0 0 auto; padding:4px 7px; color:#aab6d2; background:#222a39; border-radius:5px; font-size:10px; }
+.promo-scene-body { display:grid; grid-template-columns:minmax(150px,.72fr) minmax(0,1.28fr); gap:12px; align-items:start; }
+.promo-scene-image,.promo-scene-video { display:block; width:100%; max-height:210px; object-fit:contain; background:#090c12; border:1px solid rgba(220,228,255,.08); border-radius:7px; }
+.promo-scene-fields { display:flex; flex-direction:column; gap:8px; min-width:0; }
+.promo-scene-fields label { display:flex; flex-direction:column; gap:5px; min-width:0; color:#aeb7c7; font-size:10px; font-weight:650; }
+.promo-scene-fields textarea { min-height:58px; }
+.promo-add-scene { margin-top:14px; padding:13px; background:rgba(130,154,255,.055); border:1px solid rgba(130,154,255,.17); border-radius:8px; }
+.promo-add-scene > strong { color:#dce3f6; font-size:12px; }
+.promo-add-scene-controls { display:grid; grid-template-columns:minmax(180px,.7fr) minmax(0,1.5fr) auto; gap:8px; align-items:stretch; }
+.promo-add-scene-controls textarea { min-height:72px; }
+@media(max-width:1120px) {
+  .promo-scene-body { grid-template-columns:minmax(0,1fr); }
+  .promo-scene-image,.promo-scene-video { max-height:240px; }
+  .promo-add-scene-controls { grid-template-columns:minmax(0,1fr); }
+}
