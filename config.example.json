@@ -17,5 +17,6 @@
   "zoom": true,
   "concurrency": 3,
   "segmentFrames": 600,
-  "outputScale": 1
+  "outputScale": 1,
+  "deepseekApiKey": ""
 }

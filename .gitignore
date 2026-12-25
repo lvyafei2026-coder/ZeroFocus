@@ -8,6 +8,9 @@ install.log
 # ===== 用户数据（图片/视频/音频/编辑数据，个人内容不入库）=====
 user_data/
 
+# ===== 本机配置（可能含 API Key，不入库；模板见 config.example.json）=====
+config.json
+
 # ===== 运行产物与缓存（可再生）=====
 out/
 .cache/
@@ -16,6 +19,8 @@ __pycache__/
 # 渲染时由原片自动复制到这里
 public/input.mp4
 *.log
+# vite 构建产物
+desktop/renderer-dist/
 
 # ===== 系统 / 编辑器元数据 =====
 .DS_Store
