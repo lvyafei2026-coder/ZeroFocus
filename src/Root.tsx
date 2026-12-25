@@ -4,6 +4,7 @@ import { AutoZoom } from "./AutoZoom";
 import { PromoVideo, PROMO_DURATION } from "./promo/PromoVideo";
 import { MobileTutorial, MOBILE_TUTORIAL_DURATION } from "./promo/MobileTutorial";
 import { PromoAssembler, type PromoAssemblerProps } from "./promo/PromoAssembler";
+import { MaterialFilm, type MaterialFilmProps } from "./promo/MaterialFilm";
 import { demoClicks, FPS, WIDTH, HEIGHT, DURATION } from "./clicks";
 import { demoSubtitles } from "./subtitles";
 import type { OneClickProps } from "./types";
@@ -48,6 +49,50 @@ const promoDefaults: PromoAssemblerProps = {
   ],
 };
 
+const sampleMarkup = (fill: string, text: string) =>
+  `<g><rect x="0" y="0" width="900" height="180" rx="18" fill="${fill}" fill-opacity="0.9"/>` +
+  `<text x="450" y="90" text-anchor="middle" dominant-baseline="central" font-family="Noto Sans SC, Microsoft YaHei, sans-serif" font-size="44" font-weight="800" fill="#ffffff">${text}</text></g>`;
+
+const materialFilmDefaults: MaterialFilmProps = {
+  title: "素材成片",
+  width: 1080,
+  height: 1920,
+  fps: 30,
+  shots: [
+    {
+      id: "shot-01",
+      label: "示例镜头",
+      durationInFrames: 120,
+      scene: {
+        theme: "dark",
+        title: "SVG 分层重建 示例",
+        imgW: 1920,
+        imgH: 1080,
+        palette: { bg: "#0b2136", primary: "#45d2ff", accent: "#ffbf5e" },
+        svg: {
+          w: 1920,
+          h: 1080,
+          head: "",
+          under:
+            '<g><rect x="0" y="0" width="1920" height="1080" fill="#0f2740"/>' +
+            '<rect x="0" y="0" width="1920" height="1080" fill="url(#rbf-demo-g)"/></g>' +
+            '<defs><radialGradient id="rbf-demo-g" cx="30%" cy="15%" r="80%"><stop offset="0" stop-color="#2b6da6" stop-opacity="0.45"/><stop offset="1" stop-color="#0f2740" stop-opacity="0"/></radialGradient></defs>',
+          over: "",
+        },
+        blocks: [
+          { id: "b1", gid: "demo-title", kind: "title", label: "SVG 分层重建", tone: "primary", box: [0.05, 0.05, 0.9, 0.2], markup: '<g transform="translate(110 70)">' + sampleMarkup("#1d4e77", "SVG 分层重建 · 示例标题") + "</g>" },
+          { id: "b2", gid: "demo-card-1", kind: "card", label: "卡片一", tone: "primary", box: [0.05, 0.32, 0.42, 0.4], markup: '<g transform="translate(110 360) scale(0.84 1.9)">' + sampleMarkup("#24527a", "卡片一") + "</g>" },
+          { id: "b3", gid: "demo-card-2", kind: "card", label: "卡片二", tone: "accent", box: [0.53, 0.32, 0.42, 0.4], markup: '<g transform="translate(1020 360) scale(0.84 1.9)">' + sampleMarkup("#8a5a20", "卡片二") + "</g>" },
+        ],
+        build: { pad: 0.05, gap: 0.5, radius: 16, chrome: true, bg: "dim" },
+        motion: { speed: 1, cardStagger: 8, cardEnter: "rise", transition: "fade", highlight: true, dimOthers: false },
+      },
+    },
+  ],
+  cues: [],
+  captionVariant: "classic",
+};
+
 export const RemotionRoot: React.FC = () => {
   return (
     <>
@@ -87,6 +132,28 @@ export const RemotionRoot: React.FC = () => {
             ),
             width: p.width,
             height: p.height,
+          };
+        }}
+      />
+
+      {/* ====== 素材成片（图片 / 视频 + 可选配音与烧录字幕） ====== */}
+      <Composition
+        id="MaterialFilm"
+        component={MaterialFilm}
+        durationInFrames={90}
+        fps={30}
+        width={materialFilmDefaults.width}
+        height={materialFilmDefaults.height}
+        defaultProps={materialFilmDefaults}
+        calculateMetadata={({ props }) => {
+          const p = props as MaterialFilmProps;
+          const shotsTotal = (p.shots || []).reduce((sum, shot) => sum + shot.durationInFrames, 0);
+          const cuesEnd = (p.cues || []).reduce((max, cue) => Math.max(max, cue.end), 0);
+          return {
+            durationInFrames: Math.max(1, p.totalFrames || shotsTotal || cuesEnd || 90),
+            fps: p.fps || 30,
+            width: p.width || 1080,
+            height: p.height || 1920,
           };
         }}
       />

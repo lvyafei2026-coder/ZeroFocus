@@ -168,14 +168,12 @@
 .editor-studio .phone .ov{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
 .editor-studio .phone .ov.show{display:block}
 .editor-studio .ph-sub{
-    position:absolute;left:5%;right:5%;bottom:6.5%;text-align:center;pointer-events:none;display:none;
-    font-size:12px;font-weight:650;line-height:1.55;color:#fff;text-wrap:balance;
+    /* 与成片烧录字幕底边距（SUBTITLE_MARGIN_V=30%）保持一致，避开视频号底部评论区 */
+    position:absolute;left:0;right:0;bottom:30%;text-align:center;pointer-events:none;display:none;
+    font-family:'Microsoft YaHei','PingFang SC',sans-serif;font-weight:700;line-height:1.22;color:#fff;
   }
-.editor-studio .ph-sub.show{display:block}
-.editor-studio .ph-sub span{
-    background:rgba(6,8,14,.58);padding:3px 9px;border-radius:7px;box-decoration-break:clone;
-    -webkit-box-decoration-break:clone;text-shadow:0 1px 2px rgba(0,0,0,.6);
-  }
+.editor-studio .ph-sub.show{display:flex;justify-content:center}
+.editor-studio .ph-sub > span{ white-space:pre-wrap; }
 .editor-studio .ph-cut{
     position:absolute;inset:0;display:none;align-items:flex-start;justify-content:center;padding-top:12px;pointer-events:none;
     background:repeating-linear-gradient(135deg, rgba(255,107,122,.16) 0 10px, rgba(255,107,122,.06) 10px 20px);
@@ -310,6 +308,9 @@
 .editor-studio .i-main{flex:1;min-width:0}
 .editor-studio .i-text{font-size:11.5px;line-height:1.5;color:var(--text);word-break:break-all}
 .editor-studio .i-meta{font:500 9.5px var(--mono);color:var(--text-3);margin-top:3px}
+.editor-studio .i-split{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;color:var(--text-3);flex:none;opacity:.6;transition:.15s}
+.editor-studio .i-split:hover{background:var(--accent-soft);color:#c7cdff;opacity:1}
+.editor-studio .i-split svg{width:10px;height:10px}
 .editor-studio .i-del{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;color:var(--text-3);flex:none;opacity:.6;transition:.15s}
 .editor-studio .i-del:hover{background:rgba(255,107,122,.14);color:var(--rose);opacity:1}
 .editor-studio .i-del svg{width:8px;height:8px}
@@ -457,7 +458,8 @@
 .editor-studio .i-del:disabled{ opacity: .3; cursor: not-allowed; }
 .editor-studio .item.is-edit{ border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .editor-studio .form-foot{ display: flex; gap: 7px; }
-.editor-studio .form-foot .btn{ flex: 1; }
+.editor-studio .form-foot .btn{ flex: 1; display:inline-flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap }
+.editor-studio .form-foot .btn svg{ width:11px; height:11px; flex:none }
 .editor-studio .btn.link{ height: 22px; padding: 0 6px; font-size: 10px; color: var(--text-2); }
 .editor-studio .btn.link:hover{ color: #fff; }
 .editor-studio .toast.warn i{ background: var(--amber); }
@@ -471,3 +473,17 @@
 .editor-studio .status-row .st b{ font-weight: 600; }
 .editor-studio .frame-pill b{ font-family: var(--mono); }
 .editor-studio .fpath.is-set{ color: var(--text); }
+
+/* 字幕样式（字体 / 描边 / 配色）选择 */
+.editor-studio .sub-style-pick{ margin:12px 0 14px; padding:10px; background:var(--panel-2); border:1px solid var(--line); border-radius:9px }
+.editor-studio .sub-style-head{ display:flex; align-items:baseline; justify-content:space-between; gap:6px; margin-bottom:8px }
+.editor-studio .sub-style-head span{ font-size:10.5px; font-weight:640; color:var(--text) }
+.editor-studio .sub-style-head small{ font-size:9px; color:var(--text-3) }
+.editor-studio .sub-style-list{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
+.editor-studio .sub-style-opt{ display:flex; flex-direction:column; align-items:center; gap:5px; padding:7px 4px; border-radius:7px; border:1px solid var(--line); background:var(--panel) }
+.editor-studio .sub-style-opt:hover{ border-color:var(--line-2); background:var(--elev) }
+.editor-studio .sub-style-opt.is-on{ border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft) }
+.editor-studio .sub-style-sample{ display:inline-block; min-width:60px; padding:5px 8px; border:1px solid rgba(255,255,255,.10); border-radius:4px; background:#111827; font-family:'Microsoft YaHei','PingFang SC',sans-serif; font-size:11px; line-height:1.3; white-space:nowrap }
+.editor-studio .sub-style-opt em{ font-style:normal; font-size:9.5px; color:var(--text-2) }
+.editor-studio .sub-style-opt.is-on em{ color:var(--text) }
+.editor-studio .sub-style-bg{ margin-top:7px; height:30px; font-size:10.5px }

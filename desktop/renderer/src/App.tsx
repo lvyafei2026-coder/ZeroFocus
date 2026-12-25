@@ -20,7 +20,7 @@ const sections: Section[] = [
   { id: "home", label: "工作台", icon: "home", description: "项目与创作工具" },
   { id: "gif", label: "GIF 制作", icon: "image", description: "多张图片制作 GIF 动图" },
   { id: "audio", label: "录音转写", icon: "audio", description: "语音识别与文字整理" },
-  { id: "promo", label: "配音字幕成片", icon: "spark", description: "从文案到成片，0→1 生成视频" },
+  { id: "promo", label: "素材成片", icon: "spark", description: "上传 SVG 矢量源文件，解析图层后逐层入场、高亮并配音成片" },
   { id: "editor", label: "视频精剪", icon: "film", description: "已有配音，解析生成字幕" },
   { id: "dub", label: "视频配音", icon: "mic", description: "无配音或需重配，配音加字幕" },
   { id: "concat", label: "视频拼接", icon: "layers", description: "多个视频快速合并" },

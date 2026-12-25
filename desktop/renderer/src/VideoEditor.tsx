@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import { createApi } from "./apiClient";
 import "./editorStudio.css";
 
 type Project = { stem: string; hasOriginal: boolean; hasBase: boolean; hasSrt: boolean; hasFinal: boolean; writing: boolean };
 type Cue = { s: number; e: number; t: string };
+const sortCues = (list: Cue[]) => [...list].sort((a, b) => a.s - b.s || a.e - b.e);
 type ZoomPoint = { f: number; x: number; y: number };
 type ZoomSettings = { scale: number; zoomIn: number; hold: number; zoomOut: number };
 type FrameRange = { s: number; e: number };
@@ -26,6 +27,8 @@ type EditorState = {
   task: TaskState;
   audios: AudioClip[];
   audioChoice: string;
+  subtitleStyle?: string;
+  subtitleBg?: boolean;
 };
 
 type Tab = "subs" | "zoom" | "cuts" | "ov";
@@ -64,6 +67,7 @@ const ICONS = {
   render: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>',
   download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
   save: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/></svg>',
+  cut: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.8"/><circle cx="6" cy="18" r="2.8"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/></svg>',
 };
 
 function Ico({ html, spin }: { html: string; spin?: boolean }) {
@@ -72,6 +76,179 @@ function Ico({ html, spin }: { html: string; spin?: boolean }) {
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const pad2 = (n: number) => String(n).padStart(2, "0");
+
+/* 预览字幕与成片烧录 (scripts/burn_subtitles.py 的 make_ass/wrap_cjk) 使用同一套字号、边距和折行算法 */
+const NO_LINE_START = "，。、？！：；）》」』”’…—,.;:?!)]}";
+
+function wrapCjk(text: string, fs: number, maxw: number, spacing = 0): string {
+  const lines: string[] = [];
+  for (const seg of text.split("\n")) {
+    let cur = "", w = 0;
+    for (const ch of seg) {
+      const cw = fs * (ch.charCodeAt(0) < 0x2E80 ? 0.55 : 1.0) + spacing;
+      if (w + cw > maxw && cur) {
+        if (NO_LINE_START.includes(ch)) {
+          lines.push(cur + ch);
+          cur = ""; w = 0;
+          continue;
+        }
+        lines.push(cur);
+        cur = ""; w = 0;
+      }
+      cur += ch;
+      w += cw;
+    }
+    lines.push(cur);
+  }
+  return lines.join("\n");
+}
+
+/* 按标点切割长字幕：优先在标点处分段，每段控制在单行容量内，帧区间按字宽比例自动分配 */
+const SPLIT_ALL = "。！？!?；;…，,、：:\n";
+
+function splitCueByPunctuation(cue: Cue, W: number, H: number, spacing: number): Cue[] | null {
+  // 与 scripts/burn_subtitles.py 的 make_ass / wrap_cjk 同一套字号与行宽公式
+  const fs = Math.round(Math.min(H * 66 / 1080, W * 0.058));
+  const ml = Math.max(12, Math.round(W * 120 / 1920));
+  const maxw = Math.max(fs * 4, W - 2 * ml) * 0.96; // 留少量余量，避免字体差异导致折行
+  const cw = (ch: string) => fs * (ch.charCodeAt(0) < 0x2E80 ? 0.55 : 1.0) + spacing;
+  const width = (s: string) => Array.from(s).reduce((a, ch) => a + cw(ch), 0);
+  const raw = cue.t.replace(/\r/g, "").trim();
+  if (!raw) return null;
+
+  // 1) 标点处先切分，标点留在前一段末尾（避免出现在下一段开头）
+  const segs: string[] = [];
+  let cur = "";
+  for (const ch of raw) {
+    cur += ch;
+    if (SPLIT_ALL.includes(ch)) {
+      const seg = cur.trim();
+      if (seg) segs.push(seg);
+      cur = "";
+    }
+  }
+  if (cur.trim()) segs.push(cur.trim());
+  if (segs.length < 2 && width(raw) <= maxw) return null; // 既无标点又已是单行
+
+  const chunks: string[] = [];
+  if (width(raw) <= maxw) {
+    // 本就是单行：按标点直接分成多条
+    chunks.push(...segs);
+  } else {
+    // 超单行：按标点尽量打包到单行容量内；无标点的超长片段再按字宽均衡硬切
+    let buf = "";
+    for (const seg of segs) {
+      if (buf && width(buf + seg) <= maxw) { buf += seg; continue; }
+      if (buf) { chunks.push(buf); buf = ""; }
+      if (width(seg) <= maxw) { buf = seg; continue; }
+      const total = width(seg);
+      const n = Math.max(1, Math.ceil(total / maxw));
+      const avg = total / n;
+      const pieces: string[] = [];
+      let part = "", pw = 0, count = 0;
+      for (const ch of seg) {
+        const c = cw(ch);
+        if (part && (pw + c > maxw || (pw >= avg && count < n - 1))) {
+          // 避免标点被丢到下一段开头
+          if (NO_LINE_START.includes(ch) && part.length > 1) {
+            pieces.push(part.slice(0, -1));
+            part = part.slice(-1);
+            pw = cw(part);
+          } else {
+            pieces.push(part);
+            part = "";
+            pw = 0;
+          }
+          count++;
+        }
+        part += ch;
+        pw += c;
+      }
+      if (part) pieces.push(part);
+      chunks.push(...pieces.slice(0, -1));
+      buf = pieces[pieces.length - 1] ?? "";
+    }
+    if (buf) chunks.push(buf);
+  }
+  if (chunks.length < 2) return null;
+
+  // 2) 按字宽比例分配原字幕的帧区间，保证相邻连续、每段至少 1 帧
+  const span = cue.e - cue.s;
+  if (span < chunks.length) return null;
+  const ws = chunks.map(width);
+  const total = ws.reduce((a, b) => a + b, 0) || 1;
+  const out: Cue[] = [];
+  let cum = 0;
+  for (let i = 0; i < chunks.length; i++) {
+    cum += ws[i];
+    const s = out.length ? out[out.length - 1].e : cue.s;
+    const e = i === chunks.length - 1
+      ? cue.e
+      : clamp(Math.round(cue.s + span * cum / total), s + 1, cue.e - (chunks.length - 1 - i));
+    out.push({ s, e, t: chunks[i] });
+  }
+  return out;
+}
+
+/* 与 scripts/burn_subtitles.py 的 SUBTITLE_STYLES 一一对应：均为无底板描边字幕 */
+const SUB_STYLES = [
+  { id: "classic", label: "纯净白字", font: "'Microsoft YaHei','PingFang SC',sans-serif", weight: 700, spacing: 0,
+    color: "#ffffff", stroke: "rgba(0,0,0,.53)", back: "rgba(0,0,0,.31)", border: 3,
+    highlight: "", highlightColor: "#ffe08a", bgColor: "rgba(0,0,0,.44)" },
+  { id: "christmas", label: "圣诞暖金", font: "'Microsoft YaHei','PingFang SC',sans-serif", weight: 700, spacing: 1,
+    color: "#ffd898", stroke: "rgba(90,18,32,.92)", back: "rgba(0,0,0,.28)", border: 3,
+    highlight: "", highlightColor: "#ffe08a", bgColor: "rgba(40,10,18,.44)" },
+  { id: "newyear", label: "粗黑体高亮", font: "SimHei,'Microsoft YaHei',sans-serif", weight: 700, spacing: 0,
+    color: "#ffffff", stroke: "rgba(0,0,0,1)", back: "rgba(0,0,0,.44)", border: 4,
+    highlight: "圣诞|新年|快乐|惊喜|AI|Agent|免费|福利", highlightColor: "#ffe08a", bgColor: "rgba(0,0,0,.44)" },
+  { id: "cyber", label: "细体宽字距", font: "DengXian,'Microsoft YaHei',sans-serif", weight: 400, spacing: 2,
+    color: "#f2f9ff", stroke: "rgba(0,0,0,.60)", back: "rgba(0,0,0,.25)", border: 2.5,
+    highlight: "", highlightColor: "#ffe08a", bgColor: "rgba(4,12,20,.44)" },
+] as const;
+
+type SubStyle = (typeof SUB_STYLES)[number];
+
+/* 用多向 text-shadow 模拟 ASS 描边 + 柔和投影，预览缩放时描边粗细等比缩放 */
+function subStrokeShadow(stroke: string, width: number, back: string): string {
+  const d = Math.max(0.8, width);
+  const q = d * 0.72;
+  return [
+    `${-d}px 0 0 ${stroke}`, `${d}px 0 0 ${stroke}`,
+    `0 ${-d}px 0 ${stroke}`, `0 ${d}px 0 ${stroke}`,
+    `${-q}px ${-q}px 0 ${stroke}`, `${q}px ${-q}px 0 ${stroke}`,
+    `${-q}px ${q}px 0 ${stroke}`, `${q}px ${q}px 0 ${stroke}`,
+    `0 ${Math.max(1, d)}px ${Math.max(2, d * 2)}px ${back}`,
+  ].join(",");
+}
+
+function assSubtitleLayout(W: number, H: number, phoneW: number, text: string, styleId: string, bg = false) {
+  const st: SubStyle = SUB_STYLES.find((s) => s.id === styleId) ?? SUB_STYLES[1];
+  const fsFull = Math.round(Math.min(H * 66 / 1080, W * 0.058));
+  const mlFull = Math.max(12, Math.round(W * 120 / 1920));
+  const maxwFull = Math.max(fsFull * 4, W - mlFull * 2);
+  const scale = phoneW / W;
+  return {
+    fontSize: Math.max(6, fsFull * scale),
+    letterSpacing: st.spacing * scale,
+    maxWidth: maxwFull * scale,
+    textShadow: subStrokeShadow(st.stroke, st.border * scale, st.back),
+    bgPadding: `${(fsFull * 0.14 * scale).toFixed(2)}px ${(fsFull * 0.45 * scale).toFixed(2)}px`,
+    bgRadius: `${(fsFull * 0.26 * scale).toFixed(2)}px`,
+    style: st,
+    lines: wrapCjk(text, fsFull, maxwFull, st.spacing).split("\n"),
+  };
+}
+
+function renderSubLine(line: string, st: SubStyle) {
+  const words = st.highlight ? st.highlight.split("|").filter(Boolean) : [];
+  if (!words.length) return line;
+  const pat = new RegExp(`(${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "g");
+  return line.split(pat).map((part, i) =>
+    words.includes(part)
+      ? <b key={i} style={{ color: st.highlightColor, fontWeight: 700 }}>{part}</b>
+      : <span key={i}>{part}</span>
+  );
+}
 function fmtClock(sec: number) {
   sec = Math.max(0, sec || 0);
   return `${pad2(Math.floor(sec / 60))}:${pad2(Math.floor(sec % 60))}.${Math.floor((sec * 10) % 10)}`;
@@ -125,6 +302,8 @@ export default function VideoEditor({ servicePort, initialStem }: { servicePort:
   const [cuts, setCuts] = useState<FrameRange[]>([]);
   const [overlays, setOverlays] = useState<Overlay[]>([]);
   const [audioChoice, setAudioChoice] = useState("");
+  const [subtitleStyle, setSubtitleStyle] = useState("christmas");
+  const [subtitleBg, setSubtitleBg] = useState(false);
   const [task, setTask] = useState<TaskState>(EMPTY_TASK);
   const [busy, setBusy] = useState(false);
   const [subsDirty, setSubsDirty] = useState(false);
@@ -246,6 +425,19 @@ export default function VideoEditor({ servicePort, initialStem }: { servicePort:
     return result;
   }, [api]);
 
+  const saveSubtitleStyle = useCallback(async (style: string, bg = subtitleBg) => {
+    if (!stem) return;
+    setSubtitleStyle(style);
+    setSubtitleBg(bg);
+    try {
+      await post("/api/subtitle-style", { stem, style, bg });
+      const label = SUB_STYLES.find((s) => s.id === style)?.label ?? style;
+      notify(`字幕样式已切换：${label}${bg ? " · 带底纹" : ""}`, { silentLog: true });
+    } catch (e) {
+      notify(errText(e, "保存字幕样式失败"), { warn: true });
+    }
+  }, [stem, subtitleBg, post, notify]);
+
   const revokeOvObjectUrl = useCallback(() => {
     if (ovObjUrlRef.current) {
       URL.revokeObjectURL(ovObjUrlRef.current);
@@ -261,13 +453,15 @@ export default function VideoEditor({ servicePort, initialStem }: { servicePort:
       const next = await api.get<EditorState>(path);
       setData(next);
       setStem(next.stem ?? "");
-      setCues(next.subtitles ?? []);
+      setCues(sortCues(next.subtitles ?? []));
       setSubsDirty(false);
       setClicks(next.clicks ?? []);
       setZoomCfg(next.zoomSettings ?? DEFAULT_ZOOM);
       setCuts(next.cuts ?? []);
       setOverlays(next.overlays ?? []);
       setAudioChoice(next.audioChoice ?? "");
+      setSubtitleStyle(next.subtitleStyle ?? "christmas");
+      setSubtitleBg(!!next.subtitleBg);
       setTask(next.task ?? EMPTY_TASK);
       setSubEdit(null);
       setSubText("");
@@ -433,6 +627,10 @@ export default function VideoEditor({ servicePort, initialStem }: { servicePort:
   const playPct = totalFrames > 1 ? clamp(frameInt / (totalFrames - 1), 0, 1) * 100 : 0;
   const zoomPreview = useMemo(() => zoomAtFrame(frameInt, clicks, zoomCfg, info), [frameInt, clicks, zoomCfg, info]);
   const activeCue = cues.find((c) => frameInt >= c.s && frameInt < c.e) ?? null;
+  const previewSub = useMemo(
+    () => assSubtitleLayout(info?.width || 720, info?.height || 1280, phoneSize.w, activeCue?.t ?? "", subtitleStyle, subtitleBg),
+    [info?.width, info?.height, phoneSize.w, activeCue?.t, subtitleStyle, subtitleBg]
+  );
   const activeCut = cuts.find((c) => frameInt >= c.s && frameInt < c.e) ?? null;
   const activeOverlay = [...overlays].reverse().find((o) => frameInt >= o.s && frameInt < o.e) ?? null;
   const sortedZoom = useMemo(() => clicks.map((p, index) => ({ ...p, index })).sort((a, b) => a.f - b.f), [clicks]);
@@ -821,9 +1019,13 @@ export default function VideoEditor({ servicePort, initialStem }: { servicePort:
     if (!text) { notify("请先输入字幕文本", { warn: true }); subTextRef.current?.focus(); return; }
     const range = validateSubRange();
     if (!range) return;
-    setCues((cur) => cur.map((cue, i) => (i === subEdit ? { ...cue, s: range.s, e: range.e, t: text } : cue)));
+    const old = cues[subEdit];
+    if (!old) return;
+    const updated: Cue = { ...old, s: range.s, e: range.e, t: text };
+    const next = sortCues(cues.map((cue, i) => (i === subEdit ? updated : cue)));
+    setCues(next);
     setSubsDirty(true);
-    setSel({ kind: "subs", index: subEdit });
+    setSel({ kind: "subs", index: next.indexOf(updated) });
     notify(`字幕已修改 · 帧 ${range.s} – ${range.e}`);
     resetSubForm();
   };
@@ -833,10 +1035,11 @@ export default function VideoEditor({ servicePort, initialStem }: { servicePort:
     if (!text) { notify("请先输入字幕文本", { warn: true }); subTextRef.current?.focus(); return; }
     const range = validateSubRange();
     if (!range) return;
-    const next = [...cues, { s: range.s, e: range.e, t: text }];
+    const added: Cue = { s: range.s, e: range.e, t: text };
+    const next = sortCues([...cues, added]);
     setCues(next);
     setSubsDirty(true);
-    setSel({ kind: "subs", index: next.length - 1 });
+    setSel({ kind: "subs", index: next.indexOf(added) });
     notify(`已添加字幕 · 帧 ${range.s} – ${range.e}`);
     resetSubForm();
   };
@@ -846,8 +1049,47 @@ export default function VideoEditor({ servicePort, initialStem }: { servicePort:
     setSubsDirty(true);
     if (subEdit === index) resetSubForm();
     else if (subEdit !== null && subEdit > index) setSubEdit(subEdit - 1);
-    setSel((cur) => (cur?.kind === "subs" && cur.index === index ? null : cur));
+    setSel((cur) => {
+      if (cur?.kind !== "subs") return cur;
+      if (cur.index === index) return null;
+      return cur.index > index ? { ...cur, index: cur.index - 1 } : cur;
+    });
     notify("已移除字幕", { silentLog: true });
+  };
+
+  const splitSub = async (index: number) => {
+    const cue = cues[index];
+    if (!cue) return;
+    if (subEdit === index && (subText.trim() !== cue.t || subStart !== String(cue.s) || subEnd !== String(cue.e))) {
+      notify("这条字幕有未保存的修改，请先点「保存修改」再切割", { warn: true });
+      return;
+    }
+    const st = SUB_STYLES.find((s) => s.id === subtitleStyle) ?? SUB_STYLES[1];
+    const parts = splitCueByPunctuation(cue, info?.width || 720, info?.height || 1280, st.spacing);
+    if (!parts) {
+      notify("这条字幕没有可切割的标点，或帧数不足以分段", { warn: true });
+      return;
+    }
+    const next = sortCues([...cues.slice(0, index), ...parts, ...cues.slice(index + 1)]);
+    setCues(next);
+    // 直接用切割后的第一段更新选中与表单（不能用 selectSub，它读的是切割前的旧 cues）
+    const first = parts[0];
+    const firstIdx = next.indexOf(first);
+    setTab("subs");
+    setSel({ kind: "subs", index: firstIdx });
+    setSubEdit(firstIdx);
+    setSubText(first.t);
+    setSubStart(String(first.s));
+    setSubEnd(String(first.e));
+    seekToFrame(first.s);
+    try {
+      if (stem) await post("/api/subtitles", { stem, fps, subtitles: next });
+      setSubsDirty(false);
+      notify(`已切割为 ${parts.length} 段并保存 · 帧 ${first.s} – ${parts[parts.length - 1].e}（均单行显示）`);
+    } catch (error) {
+      setSubsDirty(true);
+      notify(errText(error, "切割已生效但保存失败，请点「保存字幕」"), { warn: true });
+    }
   };
 
   const saveSubs = async () => {
@@ -1358,7 +1600,26 @@ export default function VideoEditor({ servicePort, initialStem }: { servicePort:
                     )}
                     <div className={`ph-cut ${activeCut ? "show" : ""}`}><span>此区间已标记为删除片段</span></div>
                     <div className={`ph-sub ${showSubs && activeCue && activeCue.t ? "show" : ""}`}>
-                      <span>{activeCue?.t ?? ""}</span>
+                      <span style={{
+                        fontSize: `${previewSub.fontSize}px`,
+                        letterSpacing: `${previewSub.letterSpacing}px`,
+                        maxWidth: `${previewSub.maxWidth}px`,
+                        fontFamily: previewSub.style.font,
+                        fontWeight: previewSub.style.weight,
+                        color: previewSub.style.color,
+                        textShadow: previewSub.textShadow,
+                        boxSizing: "content-box",
+                        background: subtitleBg ? previewSub.style.bgColor : undefined,
+                        padding: subtitleBg ? previewSub.bgPadding : undefined,
+                        borderRadius: subtitleBg ? previewSub.bgRadius : undefined,
+                      }}>
+                        {previewSub.lines.map((line, i) => (
+                          <Fragment key={i}>
+                            {i > 0 && <br />}
+                            {renderSubLine(line, previewSub.style)}
+                          </Fragment>
+                        ))}
+                      </span>
                     </div>
                     {zoomMode && <div className="ph-pick" title="点击记录缩放坐标" onClick={pickZoomPoint} />}
                   </div>
@@ -1519,6 +1780,29 @@ export default function VideoEditor({ servicePort, initialStem }: { servicePort:
               {/* ---------- subs ---------- */}
               <section className={`pane ${tab === "subs" ? "is-active" : ""}`}>
                 <div className="pane-note">时间以<b>帧</b>为单位 · {fps.toFixed(2)} fps（{Math.round(fps)} 帧 ≈ 1 秒）。字幕会烧录进成片，并可按句子逐条微调。</div>
+                <div className="sub-style-pick">
+                  <div className="sub-style-head"><span>字幕样式</span><small>切换字体描边 · 烧录时生效</small></div>
+                  <div className="sub-style-list">
+                    {SUB_STYLES.map((s) => (
+                      <button key={s.id} className={`sub-style-opt ${subtitleStyle === s.id ? "is-on" : ""}`}
+                        onClick={() => void saveSubtitleStyle(s.id)} title={`使用「${s.label}」样式`}>
+                        <span className="sub-style-sample" style={{
+                          color: s.color, fontFamily: s.font, fontWeight: s.weight,
+                          letterSpacing: `${s.spacing}px`,
+                          textShadow: subStrokeShadow(s.stroke, s.border * 0.5, s.back),
+                        }}>
+                          {s.id === "newyear" ? <><b style={{ color: s.highlightColor }}>圣诞</b> 字幕</> : "字幕"}
+                        </span>
+                        <em>{s.label}</em>
+                      </button>
+                    ))}
+                  </div>
+                  <div className={`toggler sub-style-bg ${subtitleBg ? "on" : ""}`}
+                    title="开启后给字幕叠加一层半透明圆角底纹，适合画面较亮时提升可读性"
+                    onClick={() => void saveSubtitleStyle(subtitleStyle, !subtitleBg)}>
+                    <span>字幕底纹</span><span className="switch" />
+                  </div>
+                </div>
                 <div className="empty" hidden={cues.length > 0}>
                   <div className="e-ico">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -1537,6 +1821,10 @@ export default function VideoEditor({ servicePort, initialStem }: { servicePort:
                         <div className="i-text">{cue.t || "（空字幕）"}</div>
                         <div className="i-meta">{fmtFrameRange(cue.s, cue.e)}</div>
                       </div>
+                      <button className="i-split" title="按标点切割为多条单行字幕，帧位置自动分配"
+                        onClick={(e) => { e.stopPropagation(); void splitSub(i); }}>
+                        <Ico html={ICONS.cut} />
+                      </button>
                       <button className="i-del" title="移除字幕" onClick={(e) => { e.stopPropagation(); deleteSub(i); }}>
                         <Ico html={ICONS.x} />
                       </button>
@@ -1576,6 +1864,10 @@ export default function VideoEditor({ servicePort, initialStem }: { servicePort:
                   {subEdit !== null ? (
                     <div className="form-foot">
                       <button className="btn soft" onClick={saveSubEdit} disabled={busy}>保存修改</button>
+                      <button className="btn ghost" onClick={() => void splitSub(subEdit)} disabled={busy}
+                        title="按标点把这条字幕切成多条单行字幕，帧位置按字宽比例自动分配">
+                        <Ico html={ICONS.cut} /> 切割
+                      </button>
                       <button className="btn ghost" onClick={() => { resetSubForm(); setSel(null); }}>取消</button>
                     </div>
                   ) : (

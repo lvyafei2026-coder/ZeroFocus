@@ -9,7 +9,7 @@
   python scripts/burn_subtitles.py <底片.mp4> <字幕.srt> <输出.mp4>
 不传参数时：自动取 Videos 目录里最新的 *-底片.mp4 + 同名 *-字幕稿.srt。
 
-样式与原 Remotion 字幕一致：黑底白字、微软雅黑加粗、底部居中、淡入淡出。
+样式为无底板的描边字幕（默认圣诞暖金）：底部居中、淡入淡出，可用 SUBTITLE_STYLE 切换字体/配色。
 无删除段时音轨 -c copy 无损；有删除段时音轨按同段时间裁剪后 aac 重编码。
 音轨替换：环境变量 EDITOR_AUDIO_FILE 指向一段外部音频时，用它替换视频原声，
         按视频时长补齐/裁剪（apad+atrim），有删除段时按同段裁剪。
@@ -62,17 +62,17 @@ def parse_srt(path):
 NO_LINE_START = "，。、？！：；）》」』”’…—,.;:?!)]}"
 
 
-def wrap_cjk(text, fs, maxw):
+def wrap_cjk(text, fs, maxw, spacing=0):
     """按字宽估算折行（libass 对无空格的中文不折行，必须自己断）。
 
-    fs = 字号像素；中文/全角按 1 个字宽，半角按 0.55 估。
+    fs = 字号像素；中文/全角按 1 个字宽，半角按 0.55 估，spacing 为 ASS 字距。
     返回用字面量 \\N 连接的 ASS 文本。
     """
     lines = []
     for seg in text.split("\\N"):          # SRT 里的硬换行先拆开
         cur, w = "", 0.0
         for ch in seg:
-            cw = fs * (0.55 if ord(ch) < 0x2E80 else 1.0)
+            cw = fs * (0.55 if ord(ch) < 0x2E80 else 1.0) + spacing
             if w + cw > maxw and cur:
                 # 避免标点出现在行首：把它带回上一行
                 if ch in NO_LINE_START and cur:
@@ -87,18 +87,111 @@ def wrap_cjk(text, fs, maxw):
     return "\\N".join(lines)
 
 
-def make_ass(cues, W=1920, H=1080):
-    """按视频实际分辨率生成 ASS：脚本坐标系=像素，字号/边距/底框按画面尺寸缩放。
+# 字幕底边距占画面高度的比例：视频号底部评论区/互动栏约占 25%~30%，
+# 字幕需抬高到评论区上方。可用环境变量 SUBTITLE_MARGIN_V 覆盖（如 0.32）。
+try:
+    SUBTITLE_MARGIN_V = float(os.environ.get("SUBTITLE_MARGIN_V", "0.30"))
+except ValueError:
+    SUBTITLE_MARGIN_V = 0.30
+SUBTITLE_MARGIN_V = max(0.05, min(0.60, SUBTITLE_MARGIN_V))
+
+# 字幕样式主题：无底板的字体 / 字距 / 描边 / 配色方案
+# ASS 颜色格式 &HAABBGGRR，AA 越小越不透明；与 VideoEditor.tsx 的 SUB_STYLES 一一对应
+SUBTITLE_STYLES = {
+    "classic": {
+        "label": "纯净白字",
+        "font": "Microsoft YaHei", "bold": -1, "spacing": 0,
+        "primary": "&H00FFFFFF", "outline": "&H88000000", "back": "&H50000000",
+        "border": 3, "shadow": 1, "blur": "",
+        "highlight": "", "highlight_color": "", "bg_color": "&H90000000",
+    },
+    "christmas": {
+        "label": "圣诞暖金",
+        "font": "Microsoft YaHei", "bold": -1, "spacing": 1,
+        "primary": "&H0098D8FF",          # 暖金 #FFD898
+        "outline": "&H0020125A",          # 深红细描边 #5A1220
+        "back": "&H48000000",
+        "border": 3, "shadow": 1, "blur": r"\blur0.4",
+        "highlight": "", "highlight_color": "", "bg_color": "&H90120A28",  # 深酒红半透明 #280A12
+    },
+    "newyear": {
+        "label": "粗黑体高亮",
+        "font": "SimHei", "bold": -1, "spacing": 0,
+        "primary": "&H00FFFFFF", "outline": "&H00000000", "back": "&H70000000",
+        "border": 4, "shadow": 2, "blur": "",
+        "highlight": "圣诞|新年|快乐|惊喜|AI|Agent|免费|福利", "highlight_color": "&H008AE0FF",
+        "bg_color": "&H90000000",
+    },
+    "cyber": {
+        "label": "细体宽字距",
+        "font": "DengXian", "bold": 0, "spacing": 2,
+        "primary": "&H00FFF9F2",          # 暖白 #F2F9FF
+        "outline": "&H98000000", "back": "&H40000000",
+        "border": 2.5, "shadow": 0, "blur": "",
+        "highlight": "", "highlight_color": "", "bg_color": "&H90140C04",  # 深蓝黑半透明 #040C14
+    },
+}
+SUBTITLE_STYLE = os.environ.get("SUBTITLE_STYLE", "christmas").strip().lower()
+if SUBTITLE_STYLE not in SUBTITLE_STYLES:
+    SUBTITLE_STYLE = "christmas"
+# 可选半透明圆角底纹：默认关闭（纯描边字幕），设 SUBTITLE_BG=1 开启
+SUBTITLE_BG = os.environ.get("SUBTITLE_BG", "0").strip().lower() in ("1", "true", "yes", "on")
+
+
+def highlight_text(text, style):
+    """按主题配置给指定关键词上色（在折行后执行，避免 ASS 标签被计入字宽）"""
+    words = [w for w in style.get("highlight", "").split("|") if w]
+    color = style.get("highlight_color", "")
+    if not words or not color:
+        return text
+    for w in words:
+        if w in text:
+            text = text.replace(w, r"{\1c" + color + "}" + w + r"{\1c" + style["primary"] + "}")
+    return text
+
+
+def est_line_width(line, fs, spacing=0):
+    """估算单行 ASS 文本宽度，与 wrap_cjk 的字宽口径一致"""
+    return sum(fs * (0.55 if ord(ch) < 0x2E80 else 1.0) + spacing for ch in line)
+
+
+def roundrect_ass(x, y, w, h, r, color):
+    """ASS 矢量圆角矩形：以左上角 (x,y) 为锚点，半径 r，填充色 color"""
+    r = min(r, w / 2, h / 2)
+    k = r * 0.5523
+    path = (
+        f"m {r:.1f} 0 l {w-r:.1f} 0 "
+        f"b {w-r+k:.1f} 0 {w:.1f} {r-k:.1f} {w:.1f} {r:.1f} "
+        f"l {w:.1f} {h-r:.1f} "
+        f"b {w:.1f} {h-r+k:.1f} {w-r+k:.1f} {h:.1f} {w-r:.1f} {h:.1f} "
+        f"l {r:.1f} {h:.1f} "
+        f"b {r-k:.1f} {h:.1f} 0 {h-r+k:.1f} 0 {h-r:.1f} "
+        f"l 0 {r:.1f} "
+        f"b 0 {r-k:.1f} {r-k:.1f} 0 {r:.1f} 0"
+    )
+    # libass 的 \1c 标签只认 6 位 BGR，透明度需单独用 \1a 设置（否则高 alpha 会解析成白色）
+    aa, bgr = color[2:4], color[4:10]
+    return (r"{\an7\pos(" + f"{x:.1f},{y:.1f}" + r")\p1\1c&H" + bgr + r"&\1a&H" + aa + r"&}"
+            + path + r"{\p0}")
+
+
+def make_ass(cues, W=1920, H=1080, style_key=None, bg=None):
+    """按视频实际分辨率生成 ASS：脚本坐标系=像素，字号/边距按画面尺寸缩放。
 
     以前 PlayRes 固定 1920x1080，手机竖屏（720x1280）素材上字会被 libass 放大到出框，
     而且 WrapStyle=2 不自动折行，长句直接在左右被切掉。
+    bg=True 时在文字下方叠一层贴合字幕块的半透明圆角底纹。
     """
-    # 字号：横屏按高度换算（1080 -> 66，与原效果一致）；竖屏再受宽度约束，避免一行只放得下几个字
-    fs = int(round(min(H * 66 / 1080, W * 0.075)))
-    ml = mr = max(12, int(round(W * 120 / 1920)))       # 左右安全边（1920 -> 120）
-    mv = max(20, int(round(H * 0.20)))                  # 底边距：画面高度的 20%，避开视频号底部互动区
-    outline = max(8, int(round(min(W, H) * 26 / 1080)))  # 底框内边距（1080 -> 26）
+    style = SUBTITLE_STYLES.get(style_key or SUBTITLE_STYLE, SUBTITLE_STYLES["christmas"])
+    use_bg = SUBTITLE_BG if bg is None else bool(bg)
+    # 字号：横屏按高度换算（1080 -> 66，与原效果一致）；竖屏受宽度约束为画面宽的 5.8%，
+    # 配合左右各约 1 个字的安全边，每行可容纳约 15 个汉字，避免折行过碎
+    fs = int(round(min(H * 66 / 1080, W * 0.058)))
+    ml = mr = max(12, int(round(W * 120 / 1920)))       # 左右安全边（1920 -> 120，竖屏 720 -> 45 ≈ 1 字宽）
+    mv = max(20, int(round(H * SUBTITLE_MARGIN_V)))     # 底边距：默认画面高度的 30%，避开视频号评论区
     maxw = max(fs * 4, W - ml - mr)                      # 单行可用宽度
+    spacing = style.get("spacing", 0)
+    box_style = "Style: Box,Arial,20,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n" if use_bg else ""
     head = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {W}
@@ -108,18 +201,38 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,Microsoft YaHei,{fs},&H00FFFFFF,&H000000FF,&H47000000,&H00000000,-1,0,0,0,100,100,0,0,3,{outline},0,2,{ml},{mr},{mv},1
-
+Style: Default,{style['font']},{fs},{style['primary']},&H000000FF,{style['outline']},{style['back']},{style['bold']},0,0,0,100,100,{spacing},0,1,{style['border']},{style['shadow']},2,{ml},{mr},{mv},1
+{box_style}
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
-    body = "".join(
-        f"Dialogue: 0,{sec_to_ass(a)},{sec_to_ass(b)},Default,,0,0,0,,{{\\fad(200,200)}}"
-        f"{wrap_cjk(text, fs, maxw)}\n"
-        for a, b, text in cues
-    )
+    pad_x, pad_y, line_h, radius = fs * 0.45, fs * 0.14, fs * 1.22, fs * 0.26
+    body_lines = []
+    for a, b, text in cues:
+        t, e = sec_to_ass(a), sec_to_ass(b)
+        wrapped = wrap_cjk(text, fs, maxw, spacing)
+        tag = r"{\fad(200,200)" + style.get("blur", "") + "}"
+        layer = 0
+        if use_bg:
+            lines = wrapped.split("\\N")
+            box_w = min(W - 2 * ml, max(est_line_width(l, fs, spacing) for l in lines) + 2 * pad_x)
+            box_h = len(lines) * line_h + 2 * pad_y
+            x0 = (W - box_w) / 2
+            y0 = H - mv - box_h
+            body_lines.append(
+                f"Dialogue: 0,{t},{e},Box,,0,0,0,,{{\\fad(200,200)}}"
+                + roundrect_ass(x0, y0, box_w, box_h, radius, style.get("bg_color", "&H90000000")) + "\n"
+            )
+            # 文字与底纹用同一中心点，避免 ASS 底部对齐的字形行框导致上方留白偏大
+            cy = y0 + box_h / 2
+            tag = r"{\fad(200,200)" + style.get("blur", "") + r"\an5\pos(" + f"{W/2:.1f},{cy:.1f}" + ")}"
+            layer = 1
+        body_lines.append(
+            f"Dialogue: {layer},{t},{e},Default,,0,0,0,,{tag}"
+            f"{highlight_text(wrapped, style)}\n"
+        )
     os.makedirs(os.path.dirname(OUT_ASS), exist_ok=True)
-    open(OUT_ASS, "w", encoding="utf-8").write(head + body)
+    open(OUT_ASS, "w", encoding="utf-8").write(head + "".join(body_lines))
 
 
 # ---------- 帧映射（删除段核心）----------

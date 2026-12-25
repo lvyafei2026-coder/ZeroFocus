@@ -1,9 +1,11 @@
-const { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, Menu, session, shell, net: electronNet } = require("electron");
 const { spawn, execFile } = require("node:child_process");
 const net = require("node:net");
 const path = require("node:path");
 const fs = require("node:fs");
 const http = require("node:http");
+const { Readable } = require("node:stream");
+const { pipeline } = require("node:stream/promises");
 
 let mainWindow = null;
 let pythonProcess = null;
@@ -170,6 +172,28 @@ function createWindow() {
   } else {
     mainWindow.loadFile(path.join(projectRoot, "desktop", "renderer-dist", "index.html"));
   }
+
+  // 防止页面被导航离开应用（例如点击本地服务上的视频地址时整窗跳进播放器）
+  const appOrigin = rendererUrl ? new URL(rendererUrl).origin : "";
+  mainWindow.webContents.on("will-navigate", (event, url) => {
+    if (rendererUrl) {
+      try {
+        if (new URL(url).origin === appOrigin) return;
+      } catch {
+        /* fallthrough */
+      }
+    } else if (url.startsWith("file://")) {
+      return;
+    }
+    event.preventDefault();
+  });
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    // 仅第三方 http(s) 链接交给系统浏览器，其余一律不另开窗口
+    if (/^https?:\/\//i.test(url) && !/^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/i.test(url)) {
+      shell.openExternal(url);
+    }
+    return { action: "deny" };
+  });
 }
 
 ipcMain.handle("desktop:get-info", () => ({
@@ -193,6 +217,38 @@ ipcMain.handle("desktop:open-path", async (_event, target) => {
       return err ? { ok: false, err } : { ok: true };
     }
     return { ok: false, err: "文件不存在" };
+  } catch (error) {
+    return { ok: false, err: String(error && error.message ? error.message : error) };
+  }
+});
+
+// 下载本地服务上的文件：弹出「另存为」对话框，流式写入磁盘，避免用 <a download> 直接导航离开页面
+ipcMain.handle("desktop:save-url", async (_event, payload) => {
+  try {
+    const rawUrl = String(payload?.url || "");
+    const parsed = new URL(rawUrl);
+    if (!/^https?:$/.test(parsed.protocol) || !["127.0.0.1", "localhost"].includes(parsed.hostname)) {
+      return { ok: false, err: "仅支持保存本地服务上的文件" };
+    }
+    const rawName = String(payload?.filename || "download").replace(/[\\/:*?"<>|]/g, "_").trim() || "download";
+    const ext = path.extname(rawName).slice(1).toLowerCase();
+    const filters = ext === "mp4"
+      ? [{ name: "MP4 视频", extensions: ["mp4"] }]
+      : ext === "srt"
+        ? [{ name: "SRT 字幕", extensions: ["srt"] }]
+        : ext === "wav"
+          ? [{ name: "WAV 音频", extensions: ["wav"] }]
+          : undefined;
+    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+      title: "保存文件",
+      defaultPath: path.join(app.getPath("downloads"), rawName),
+      filters,
+    });
+    if (canceled || !filePath) return { ok: false, canceled: true };
+    const res = await electronNet.fetch(parsed.toString());
+    if (!res.ok || !res.body) return { ok: false, err: `下载失败：HTTP ${res.status}` };
+    await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(filePath));
+    return { ok: true, path: filePath };
   } catch (error) {
     return { ok: false, err: String(error && error.message ? error.message : error) };
   }

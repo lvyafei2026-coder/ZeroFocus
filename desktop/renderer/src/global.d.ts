@@ -10,6 +10,7 @@ declare global {
         packaged: boolean;
       }>;
       openPath?: (target: string) => Promise<{ ok: boolean; err?: string }>;
+      saveUrl?: (url: string, filename: string) => Promise<{ ok: boolean; path?: string; err?: string; canceled?: boolean }>;
     };
   }
 }
